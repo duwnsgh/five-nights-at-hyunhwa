@@ -1,0 +1,16 @@
+# 설치 폴더와 임시 파일
+node_modules/
+*.log
+*.tmp
+
+# 스크린샷 도구로 찍은 결과물 (npm run shots -- shots)
+shots/
+
+# API 키 같은 비밀 정보는 절대 올리지 않습니다
+.env
+.env.*
+*.pem
+*.key
+
+# 이 컴퓨터에서만 쓰는 Claude 설정
+.claude/settings.local.json

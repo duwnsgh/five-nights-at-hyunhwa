@@ -1,0 +1,410 @@
+// 게임 규칙과 새 기능의 회귀 테스트:  npm test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { boot } = require('./harness');
+const { playOne } = require('../tools/simulate');
+
+// 괴물을 움직이지 않게 고정 (특정 상황만 시험할 때)
+function freeze(S, ...ids) {
+  for (const id of ids) { S.monsters[id].ai = 0; }
+}
+
+// ----- 문 타입 괴물 -----
+test('문이 닫혀 있으면 괴물은 돌아간다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm2', 'm3', 'm4');
+  S.monsters.m1.ai = 20; S.monsters.m1.room = 'leftDoor';
+  g.Office.toggleDoor('left');
+  g.step(6);
+  assert.equal(S.jumpscare, null);
+  assert.notEqual(S.monsters.m1.room, 'leftDoor');
+});
+
+test('문이 열린 채 카메라를 보면 몰래 들어오고, 카메라를 내리면 잡힌다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm2', 'm3', 'm4');
+  S.monsters.m1.ai = 20; S.monsters.m1.room = 'leftDoor';
+  g.Camera.toggle();
+  g.step(6);
+  assert.equal(S.monsters.m1.inOffice, true);
+  assert.equal(S.jumpscare, null, '카메라를 보는 동안은 아직 안 잡힘');
+  g.Camera.toggle();
+  g.step(0.5);
+  assert.equal(S.jumpscare && S.jumpscare.who, 'm1');
+});
+
+test('문 앞에 온 괴물을 카메라 없이 방치하면 정해진 시간 뒤 들이닥친다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.monsters.m1.room = 'leftDoor';
+  g.step(S.patience - 0.5);
+  assert.equal(S.jumpscare, null, '기다려 주는 시간 안에는 안전');
+  g.step(1);
+  assert.equal(S.jumpscare && S.jumpscare.who, 'm1');
+});
+
+test('문을 닫으면 기다림이 초기화되어 들이닥치지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.monsters.m1.room = 'leftDoor';
+  g.step(S.patience - 1);
+  g.Office.toggleDoor('left');
+  g.step(S.patience + 2);
+  assert.equal(S.jumpscare, null);
+  assert.equal(S.monsters.m1.doorT, 0);
+});
+
+test('카메라를 보는 동안에는 기다림 시간이 흐르지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.monsters.m1.room = 'leftDoor';
+  g.Camera.toggle();
+  g.step(S.patience + 3);
+  assert.equal(S.monsters.m1.doorT, 0);
+  assert.equal(S.jumpscare, null);
+});
+
+// ----- 괴물4 -----
+test('괴물4 도 동쪽 복도 끝에서 방치하면 들이닥치지만, 다른 괴물보다 오래 기다린다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.monsters.m4.room = 'eastCorner';
+  g.step(S.patience + 0.5);
+  assert.equal(S.jumpscare, null);
+  g.step(S.patience * 0.5 + 0.5);
+  assert.equal(S.jumpscare && S.jumpscare.who, 'm4');
+});
+
+test('괴물4 를 오른쪽 문으로 막으면 복도로 물러난다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3');
+  S.monsters.m4.ai = 20; S.monsters.m4.room = 'eastCorner';
+  g.Office.toggleDoor('right');
+  g.step(4);
+  assert.equal(S.monsters.m4.room, 'eastHall');
+  assert.equal(S.jumpscare, null);
+});
+
+// ----- 괴물3 -----
+test('괴물3: 문이 닫혀 있으면 전력을 깎고 돌아가며, 두드릴수록 더 많이 깎는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m3 = S.monsters.m3;
+  g.Office.toggleDoor('left');
+
+  const knock = () => {
+    m3.stage = 3; m3.runWait = 0;
+    const before = S.power;
+    g.step(2.5);
+    return before - S.power;
+  };
+  const first = knock(), second = knock();
+  assert.ok(first > 1 && first < 3, `첫 번째는 약 1% (실제 ${first.toFixed(1)})`);
+  assert.ok(second > 6 && second < 8, `두 번째는 약 6% (실제 ${second.toFixed(1)})`);
+  assert.equal(S.jumpscare, null);
+  assert.equal(m3.room, 'cove');
+  assert.ok(S.toasts.length > 0, '깎인 양을 화면에 알려 줌');
+});
+
+test('괴물3: 문이 열려 있으면 잡힌다. 사람이 반응할 시간은 2초 이상 있다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.monsters.m3.stage = 3; S.monsters.m3.runWait = 0;
+  g.step(2.0);
+  assert.equal(S.jumpscare, null, '달리기 시작 후 2초까지는 문을 닫을 수 있음');
+  g.step(0.5);
+  assert.equal(S.jumpscare && S.jumpscare.who, 'm3');
+});
+
+// ----- 전력 / 정전 -----
+test('정전은 30초 안에 끝나고, 괴물4 의 습격으로 이어진다', () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const g = boot({ seed });
+    const S = g.startPlay(1);
+    S.time = 0;
+    g.Power.startOut();
+    let t = 0;
+    while (!S.jumpscare && t < 40) { g.step(0.5); t += 0.5; }
+    assert.ok(S.jumpscare, `시드 ${seed}: 습격이 일어나야 함`);
+    assert.equal(S.jumpscare.who, 'm4');
+    assert.ok(t <= 30.5, `시드 ${seed}: ${t}초`);
+    assert.equal(g.G.deadInBlackout, true);
+  }
+});
+
+test('전력이 부족해지면 한 번만 경고한다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const played = [];
+  const real = g.Sfx.play;
+  g.Sfx.play = (k, o) => { played.push(k); return real(k, o); };
+  S.power = g.CONFIG.power.lowWarning + 0.1;
+  g.step(3);
+  assert.equal(played.filter(k => k === 'alarm').length, 1);
+  assert.equal(S.lowWarned, true);
+});
+
+test('정전 후 카메라 바를 건드려도 카메라가 올라가지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  g.Power.startOut();
+  const b = g.UI.CAM_BAR;
+  g.G.mouse = { x: b.x + 5, y: b.y + 5 };
+  g.step(0.2);
+  assert.equal(S.camUp, false);
+});
+
+// ----- 진행 흐름 -----
+test('6시가 되면 승리하고 통계가 기록되며, 전시 모드는 타이틀로 돌아간다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  S.time = g.CONFIG.hourSeconds * 6 - 0.1;
+  g.step(0.3);
+  assert.equal(g.G.screen, 'win');
+  assert.equal(g.Save.data.stats.wins, 1);
+  assert.equal(g.Save.data.stats.best, g.CONFIG.hourSeconds * 6);
+  g.step(g.CONFIG.winSeconds - 1);
+  assert.equal(g.G.screen, 'win', '승리 소리가 끝날 때까지 화면 유지');
+  g.step(1.5);
+  assert.equal(g.G.screen, 'title');
+});
+
+test('잡히면 기록이 남고, 게임 오버에서 클릭하면 같은 밤을 다시 시작한다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  S.time = 100;
+  g.Game.jumpscare('m2');
+  assert.equal(g.Save.data.stats.by.m2, 1);
+  assert.equal(g.Save.data.stats.best, 100);
+  g.step(1.4);
+  assert.equal(g.G.screen, 'dead');
+  g.click(640, 360);
+  assert.equal(g.G.screen, 'dead', '실수 클릭 방지: 처음 2초는 무시');
+  g.step(2.2);
+  g.click(640, 360);
+  assert.equal(g.G.screen, 'intro');
+  assert.notEqual(g.G.S, S, '새 게임 상태');
+  assert.equal(g.Save.data.stats.plays, 2);
+});
+
+test('아무도 조작하지 않으면 게임 오버 화면은 타이틀로 돌아가 다음 관람객을 기다린다', () => {
+  const g = boot();
+  g.startPlay(1);
+  g.Game.jumpscare('m1');
+  g.step(1.4);
+  g.step(10.2);
+  assert.equal(g.G.screen, 'title');
+});
+
+test('커스텀 나이트를 다시 시작해도 설정한 AI 가 유지된다', () => {
+  const g = boot();
+  g.startPlay(7, { m1: 3, m2: 4, m3: 5, m4: 6 });
+  g.Game.jumpscare('m1');
+  g.step(1.4 + 2.2);
+  g.click(640, 360);
+  assert.equal(g.G.S.custom, true);
+  assert.equal(g.G.S.monsters.m4.ai, 6);
+});
+
+test('전시 모드와 일반 모드는 1일차 난이도를 따로 쓴다', () => {
+  const ex = boot();
+  assert.equal(ex.startPlay(1).monsters.m1.ai, 6);
+  const normal = boot({ beforeInit: d => { d.CONFIG.exhibition = false; } });
+  assert.equal(normal.startPlay(1).monsters.m1.ai, 1);
+});
+
+test('Enter 로 타이틀에서 시작할 수 있다', () => {
+  const g = boot();
+  g.G.screen = 'title';
+  g.key('Enter', 'Enter');
+  assert.equal(g.G.screen, 'intro');
+});
+
+// ----- 일시정지 -----
+test('Esc 로 일시정지하면 시간이 멈추고, 다시 누르면 이어진다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  g.step(1);
+  const t = S.time;
+  g.key('Escape', 'Escape');
+  assert.equal(g.G.paused, true);
+  g.step(2);
+  assert.equal(S.time, t);
+  assert.equal(g.G.screen, 'play', '타이틀로 튕기지 않음');
+  g.key('Escape', 'Escape');
+  assert.equal(g.G.paused, false);
+  g.step(1);
+  assert.ok(S.time > t);
+});
+
+test('탭을 숨기거나 창을 떠나면 자동으로 일시정지된다', () => {
+  const g = boot();
+  g.startPlay(1);
+  g.sandbox.document.hidden = true;
+  g.fireDocument('visibilitychange');
+  assert.equal(g.G.paused, true);
+  g.Game.setPaused(false);
+  g.fireWindow('blur');
+  assert.equal(g.G.paused, true);
+});
+
+test('일시정지 중 마우스를 카메라 바로 옮겨도 재개할 때 카메라가 올라가지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  g.key('Escape', 'Escape');
+  const b = g.UI.CAM_BAR;
+  g.G.mouse = { x: b.x + 5, y: b.y + 5 };
+  g.key('Escape', 'Escape');
+  g.step(0.2);
+  assert.equal(S.camUp, false);
+});
+
+test('일시정지 메뉴의 타이틀로 버튼이 동작한다', () => {
+  const g = boot();
+  g.startPlay(1);
+  g.key('Escape', 'Escape');
+  g.click(640, 438);
+  assert.equal(g.G.screen, 'title');
+  assert.equal(g.G.paused, false);
+});
+
+test('점프스케어 중에는 일시정지할 수 없다', () => {
+  const g = boot();
+  g.startPlay(1);
+  g.Game.jumpscare('m1');
+  g.key('Escape', 'Escape');
+  assert.equal(g.G.paused, false);
+});
+
+// ----- 조작 편의 -----
+test('카메라: 방향키로 순환하고 숫자키로 해당 번호 카메라를 고른다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  S.camUp = true; S.camAnim = 1;
+  g.key('ArrowRight', 'ArrowRight');
+  assert.equal(S.curCam, 'hall');
+  g.key('ArrowLeft', 'ArrowLeft');
+  assert.equal(S.curCam, 'stage');
+  g.key('Digit4', '4');
+  assert.equal(S.curCam, 'eastHall', '4 → 4A');
+  g.key('Digit4', '4');
+  assert.equal(S.curCam, 'eastCorner', '다시 4 → 4B');
+  g.key('Digit1', '1');
+  assert.equal(S.curCam, 'stage', '1 → 1A');
+  g.key('Digit1', '1');
+  assert.equal(S.curCam, 'hall', '다시 1 → 1B');
+});
+
+test('사무실 시선 방향키는 카메라를 보는 동안 사무실을 움직이지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  S.camUp = true; S.camAnim = 1;
+  const x = S.scrollX;
+  g.keyDown('ArrowLeft', 'ArrowLeft');
+  g.step(0.3);
+  assert.equal(S.scrollX, x);
+});
+
+test('음소거 설정은 저장되어 다음 실행에도 유지된다', () => {
+  const g = boot();
+  g.key('KeyM', 'm');
+  assert.equal(g.Save.data.muted, true);
+  const raw = g.storage.get('fnah_save');
+  const again = boot({ storage: { fnah_save: raw } });
+  assert.equal(again.Save.data.muted, true);
+});
+
+// ----- 전시 운영 -----
+test('디버그는 전시 모드에서 잠겨 있고, 주소에 ?debug 를 붙이면 열린다', () => {
+  const locked = boot();
+  locked.key('Backquote', '`');
+  assert.equal(locked.G.debug, false);
+  const open = boot({ search: '?debug' });
+  open.key('Backquote', '`');
+  assert.equal(open.G.debug, true);
+});
+
+test('일반 모드에서는 디버그를 바로 켤 수 있다', () => {
+  const g = boot({ beforeInit: d => { d.CONFIG.exhibition = false; } });
+  g.key('Backquote', '`');
+  assert.equal(g.G.debug, true);
+});
+
+test('예전 저장 파일(통계 없음)도 그대로 불러온다', () => {
+  const g = boot({ storage: { fnah_save: JSON.stringify({ maxNight: 3, unlock6: true }) } });
+  assert.equal(g.Save.data.maxNight, 3);
+  assert.equal(g.Save.data.unlock6, true);
+  assert.equal(g.Save.data.stats.plays, 0);
+});
+
+test('망가진 저장 파일이 있어도 게임이 켜진다', () => {
+  const g = boot({ storage: { fnah_save: '{망가짐' } });
+  assert.equal(g.Save.data.maxNight, 1);
+});
+
+// ----- 표시 -----
+test('시계 표시: 게임 시간이 AM 시각으로 바뀐다', () => {
+  const g = boot();
+  const hs = g.CONFIG.hourSeconds;
+  assert.equal(g.UI.clockText(0), '12:00 AM');
+  assert.equal(g.UI.clockText(hs * 3.5), '3:30 AM');
+  assert.equal(g.UI.clockText(hs * 6), '6:00 AM');
+});
+
+test('전화 대사의 {m4} 는 설정한 괴물 이름으로 표시된다', () => {
+  const g = boot({ beforeInit: d => { d.CONFIG.exhibition = false; d.MONSTERS.m4.name = '테스트이름'; } });
+  const S = g.startPlay(3);
+  const lines = g.PHONE[3];
+  const idx = lines.findIndex(l => l.includes('{m4}'));
+  assert.ok(idx >= 0, '테스트 전제: 3일차 대사에 {m4} 가 있음');
+  S.phoneOn = true;
+  S.phoneT = 1 + idx * g.CONFIG.phoneLineSec + 0.1;
+  const shown = g.UI.phoneLine();
+  assert.ok(shown.includes('테스트이름'), shown);
+  assert.ok(!shown.includes('{'), shown);
+});
+
+test('이미지가 응답하지 않아도 5초 뒤에는 타이틀로 넘어간다', () => {
+  const g = boot();
+  assert.equal(g.G.screen, 'loading');
+  g.step(5.2);
+  g.step(1);    // 미리 그리기 작업이 프레임마다 하나씩 끝남
+  assert.equal(g.G.screen, 'title');
+});
+
+// ----- 밸런스 안전장치 (봇 기준, 숫자가 크게 틀어지면 알려 줌) -----
+function winRate(bot, night, games) {
+  let wins = 0;
+  for (let i = 1; i <= games; i++) if (playOne(bot, night, i).won) wins++;
+  return wins / games;
+}
+
+test('밸런스: 카메라를 안 쓰는 꼼수로는 이길 수 없다', () => {
+  assert.ok(winRate('noCamera', 1, 40) < 0.1);
+});
+
+test('밸런스: 카메라 없이 조명만으로는 버티기 어렵다', () => {
+  assert.ok(winRate('lightsOnly', 1, 40) < 0.25);
+});
+
+test('밸런스: 양쪽 문을 닫아 두기만 해서는 이길 수 없다', () => {
+  assert.equal(winRate('camper', 1, 40), 0);
+});
+
+test('밸런스: 실력이 좋을수록 더 잘 살아남는다', () => {
+  const novice = winRate('novice', 1, 60), expert = winRate('expert', 1, 60);
+  assert.ok(novice < expert, `초보 ${novice} / 숙련 ${expert}`);
+  assert.ok(novice > 0.15, `초보도 이길 가능성이 있어야 함 (${novice})`);
+  assert.ok(expert < 0.99, `숙련도 질 수 있어야 함 (${expert})`);
+});
