@@ -163,3 +163,46 @@ test('mp3-gain: 사본은 원본보다 크고, 원본 파일은 그대로다', (
   assert.ok(!a.equals(b));
   assert.equal(typeof readBits(a, 0, 8), 'number');
 });
+
+// ----- 효과음 파일 -----
+test('괴물이 문 앞에 오면 그쪽 문에 맞는 방향의 파일이 재생된다', () => {
+  const g = bootAudio();
+  g.startPlay(1);
+  g.Sfx.play('atdoor', { pan: -0.8, or: 'step' });
+  assert.equal(playing(g, 'door-left').length, 1, '왼쪽 문 → 왼쪽용 파일');
+  assert.equal(playing(g, 'door-right').length, 0);
+  g.Sfx.play('atdoor', { pan: 0.8, or: 'step' });
+  assert.equal(playing(g, 'door-right').length, 1, '오른쪽 문 → 오른쪽용 파일');
+});
+
+test('효과음 파일은 앞의 무음을 건너뛰고 설정한 음량으로 재생된다', () => {
+  const g = bootAudio();
+  g.startPlay(1);
+  g.Sfx.play('door');
+  const [a] = playing(g, 'SFX_door');
+  assert.ok(a, '문 소리 파일 재생');
+  assert.equal(a.currentTime, g.CONFIG.music.door.start);
+  assert.equal(a.volume, g.CONFIG.music.door.volume);
+});
+
+test('비명 파일은 게임 오버 화면으로 넘어가도 끊기지 않고, 다시 시작하면 멈춘다', () => {
+  const g = bootAudio();
+  g.startPlay(1);
+  g.Game.jumpscare('m1');
+  g.step(1.5);
+  assert.equal(g.G.screen, 'dead');
+  assert.equal(playing(g, 'jumpscare').length, 1, '비명이 이어짐');
+  g.Game.startNight(1);
+  assert.equal(playing(g, 'jumpscare').length, 0, '새 밤에서는 멈춤');
+});
+
+test('지직거림은 카메라를 보는 동안에만 들린다', () => {
+  const g = bootAudio();
+  const S = g.startPlay(1);
+  g.step(0.1);
+  assert.equal(playing(g, 'SFX_noise').length, 0);
+  S.camUp = true; g.step(0.1);
+  assert.equal(playing(g, 'SFX_noise').length, 1);
+  S.camUp = false; g.step(0.1);
+  assert.equal(playing(g, 'SFX_noise').length, 0);
+});

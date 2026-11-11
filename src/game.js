@@ -112,7 +112,7 @@ const Game = (() => {
     const S = G.S;
     if (S.jumpscare) {
       S.jumpscare.t += dt;
-      if (S.jumpscare.t > 1.3) { G.screen = 'dead'; G.deadT = 0; Sfx.stopAll(); }
+      if (S.jumpscare.t > 1.3) { G.screen = 'dead'; G.deadT = 0; Sfx.stopAll(true); }   // 비명 파일은 끝까지
       return;
     }
     S.time += dt;

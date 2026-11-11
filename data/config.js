@@ -38,12 +38,24 @@ window.CONFIG = {
   music: {
     bgm: { file: '임시-소리/bgm.mp3', volume: 0.3, duck: 0.5 },   // 밤이 시작되면 반복 재생
     yeah: { file: '임시-소리/yeah-loud.mp3', volume: 1 },          // 6시 도달 성공 시 한 번 재생
+
+    // ----- 효과음 파일 -----  (줄을 지우면 코드로 만든 임시 소리로 돌아갑니다)
+    //   start: 파일 앞의 무음을 건너뛰는 시간(초). 버튼을 누르자마자 소리가 나게 합니다.
+    door:   { file: '임시-소리/SFX_door_open_and_closing.mp3', volume: 0.8, start: 0.38 },   // 문 여닫기
+    scream: { file: '임시-소리/SFX_the_jumpscare-loud.mp3', volume: 1, start: 0.32 },        // 점프스케어 (원본을 3 dB 키운 사본)
+    static: { file: '임시-소리/SFX_noise.mp3', volume: 0.18, start: 0.2 },                   // 카메라를 보는 동안의 지직거림
+    // 괴물이 문 앞에 도착했을 때. 어느 쪽 문인지 들리도록 왼쪽용/오른쪽용 파일이 따로 있습니다.
+    // (SFX_monster_at_door.mp3 를 tools/sfx-wav.js 로 변환한 것)
+    atdoor_L: { file: '임시-소리/monster_at_door-left.wav', volume: 0.9 },
+    atdoor_R: { file: '임시-소리/monster_at_door-right.wav', volume: 0.9 },
   },
   winSeconds: 10.5,         // 6시 화면 유지 시간(초). yeah 소리 길이에 맞춤
 
   // 그래픽 품질. 'auto' 는 컴퓨터가 느리면 효과를 자동으로 줄입니다.
   // 전시 PC 가 버벅이면 'medium' 이나 'low' 로 고정하세요. ('high' / 'medium' / 'low')
-  graphics: { quality: 'auto' },
+  //   darkness: 화면 전체를 어둡게 하는 정도 (0 = 그대로, 1 = 매우 어둡게). 글자와 계기판은 어두워지지 않습니다.
+  //   noise:    화면 노이즈의 세기 (0 = 없음, 1 = 강하게)
+  graphics: { quality: 'auto', darkness: 0.3, noise: 0.5 },
 
   // 소리를 못 듣는 환경(시끄러운 전시장 등)을 위해 발소리를 화면 가장자리 빛으로도 표시
   visualCues: true,

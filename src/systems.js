@@ -97,7 +97,7 @@ const AI = (() => {
     const S = G.S, old = m.room, d = MONSTERS[m.id], pan = panOf(d);
     m.room = room; m.seen = false; m.doorT = 0; m.warned = false;
     if (camOn() && (S.curCam === old || S.curCam === room)) S.camDisrupt = 1.5 + Math.random() * 2;
-    if (room === 'leftDoor' || room === 'rightDoor') { Sfx.play('step', { vol: 1, pan }); cue(d.side, 1); }
+    if (room === 'leftDoor' || room === 'rightDoor') { Sfx.play('atdoor', { vol: 1, pan, or: 'step' }); cue(d.side, 1); }
     else if (room === 'westCorner' || room === 'eastCorner') { Sfx.play('step', { vol: 0.5, pan: pan * 0.7 }); cue(d.side, 0.4); }
     else if (room === 'kitchen') Sfx.play('clatter', { vol: 0.6, pan: 0.4 });
     else Sfx.play('step', { vol: 0.15, pan: pan * 0.4 });

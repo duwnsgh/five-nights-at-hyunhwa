@@ -5,9 +5,10 @@
 // =====================================================================
 const Sfx = (() => {
   const KEYS = ['door', 'light', 'cam_switch', 'cam_up', 'step', 'scream', 'chime', 'knock', 'powerdown',
-    'musicbox', 'laugh', 'clatter', 'run', 'ambient', 'error', 'sting', 'ring', 'breath', 'alarm', 'hour', 'drone', 'bgm', 'yeah'];
+    'musicbox', 'laugh', 'clatter', 'run', 'ambient', 'error', 'sting', 'ring', 'breath', 'alarm', 'hour', 'drone', 'bgm', 'yeah',
+    'atdoor_L', 'atdoor_R', 'static'];
   // 이 소리가 나면 게임에 중요한 단서이므로 배경음악을 잠깐 줄입니다
-  const DUCK_KEYS = new Set(['step', 'run', 'knock', 'breath', 'sting', 'laugh', 'alarm', 'powerdown']);
+  const DUCK_KEYS = new Set(['atdoor', 'step', 'run', 'knock', 'breath', 'sting', 'laugh', 'alarm', 'powerdown']);
   const MASTER_VOL = 0.7;
   let ac = null, master = null, bus = null, dest = null, noiseBuf = null, volMul = 1;
   let started = false, preloaded = false, muted = false, paused = false, droneGain = null, tensionV = -1;
@@ -167,12 +168,22 @@ const Sfx = (() => {
   };
 
   // o.vol: 음량(0~1), o.pan: 좌우 위치(-1 왼쪽 ~ 1 오른쪽, 합성음에만 적용)
+  // 파일 효과음은 게임이 좌우 방향을 줄 수 없어서, <키>_L / <키>_R 파일이 있으면 방향에 맞는 쪽을 씁니다
+  function fileKey(key, pan) {
+    if (pan && pan <= -0.3 && files[key + '_L']) return key + '_L';
+    if (pan && pan >= 0.3 && files[key + '_R']) return key + '_R';
+    return files[key] ? key : (files[key + '_L'] ? key + '_L' : (files[key + '_R'] ? key + '_R' : null));
+  }
+  // o.vol: 음량 배율,  o.pan: 방향(-1~1),  o.or: 이 소리의 파일도 합성음도 없을 때 대신 낼 소리
   function play(key, o = {}) {
     if (!ac) return;
-    volMul = o.vol == null ? baseVol(key) : o.vol;
+    const fk = fileKey(key, o.pan);
+    if (!fk && !synth[key] && o.or) return play(o.or, Object.assign({}, o, { or: null }));
+    volMul = (o.vol == null ? 1 : o.vol) * (fk ? baseVol(fk) : (o.vol == null ? baseVol(key) : 1));
     if (DUCK_KEYS.has(key) && volMul >= 0.4) duckT = 1.6;
-    if (files[key]) {
-      const a = files[key].cloneNode(); a.volume = Math.min(1, volMul); a.muted = muted;
+    if (fk) {
+      const a = files[fk].cloneNode(), m = musicOf(fk); a.volume = Math.min(1, volMul); a.muted = muted;
+      if (m && m.start) a.currentTime = m.start;     // 파일 앞의 무음을 건너뜀
       live.add(a); a.addEventListener('ended', () => live.delete(a));
       a.play().catch(() => {});
     } else if (synth[key]) {
@@ -192,8 +203,9 @@ const Sfx = (() => {
     else wantLoop.add(key);     // 음악 파일이 아직 로딩 중이면 오는 즉시 시작
   }
   function startFileLoop(key) {
-    const a = files[key].cloneNode();
+    const a = files[key].cloneNode(), m = musicOf(key);
     a.loop = true; a.muted = muted; a.volume = Math.min(1, baseVol(key));
+    if (m && m.start) a.currentTime = m.start;
     if (!paused) a.play().catch(() => {});
     loops[key] = { el: a, stop() { a.pause(); } };
   }
@@ -211,11 +223,12 @@ const Sfx = (() => {
     l.el.volume = Math.min(1, baseVol('bgm') * duckV);
   }
   // 반복음은 물론 이미 예약된 효과음(전화벨 등)까지 즉시 끊습니다
-  function stopAll() {
+  // keepFiles: 재생 중인 파일 효과음(비명 등)은 끝까지 들리게 둡니다
+  function stopAll(keepFiles) {
     wantLoop.clear();
     duckT = 0; duckV = 1;
     Object.keys(loops).forEach(stopLoop);
-    live.forEach(a => a.pause()); live.clear();
+    if (!keepFiles) { live.forEach(a => a.pause()); live.clear(); }
     if (ac && bus) { bus.disconnect(); newBus(); }
   }
   function setMuted(v) {

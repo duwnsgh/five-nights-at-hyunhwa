@@ -47,6 +47,8 @@ const Office = (() => {
       S.scrollX = Math.max(0, Math.min(CONFIG.officeWidth - G.W, S.scrollX + v * 900 * dt));
     }
     if ((S.lightL || S.lightR) && !S.powerOut) Sfx.loop('light'); else Sfx.stopLoop('light');
+    // 카메라를 보는 동안의 지직거림 (파일이 있을 때만)
+    if (S.camUp && !S.powerOut && !S.jumpscare) Sfx.loop('static'); else Sfx.stopLoop('static');
   }
   function buttonAt(mx, my) {
     const wx = mx + G.S.scrollX;
@@ -126,6 +128,7 @@ const Office = (() => {
     if (!S.powerOut) Fx.bloom(c, G.canvas, 0.22);
     Fx.vignette(c, 0.72);
     if (!S.powerOut) PH.ambience(c, G.dt || 0.016, 0.6);
+    Fx.mood(c);
 
     // 전력이 떨어질수록 사무실이 어두워짐
     if (!S.powerOut && S.power < 35) {
@@ -320,6 +323,7 @@ const Camera = (() => {
       Fx.bloom(f, Fx.feedCanvas(), 0.28);
       Fx.vignette(f, 0.62);
       Fx.grain(f, 0.2);
+      Fx.mood(f);
       if (S.camBlip > 0) PH.noise(f, S.camBlip * 1.1);
     }
     drawOSD(f);

@@ -67,7 +67,8 @@ tests/             automated tests (run the real game code without a browser)
 tools/simulate.js  balance simulator
 tools/screenshots.js  captures every screen for comparing graphics
 tools/mp3-gain.js  makes a quiet MP3 louder without losing quality
-임시-소리/          background music and the 6AM sound
+tools/sfx-wav.js   trims silence and makes left/right copies of a sound effect
+임시-소리/          background music, the 6AM sound and sound effects
 tools/serve.ps1    development server
 ```
 
@@ -75,6 +76,7 @@ tools/serve.ps1    development server
 Screen effects are in `src/fx.js`. They use Canvas 2D only, because WebGL cannot read images on `file://`.
 
 - **Quality:** `graphics: { quality: 'auto' }` in `data/config.js`. `auto` starts light on computers without GPU acceleration and lowers the effects if the frame rate falls below 40. If the exhibition PC stutters, set `'medium'` or `'low'`.
+- **Brightness and noise:** `darkness` (0 to 1) darkens the office, cameras and title, but not the text or gauges. `noise` (0 to 1) sets how strong the screen noise is.
 - **Resolution:** the game draws at up to 2× on large screens, so text and lines stay sharp.
 - **Your own art still wins:** a PNG at the paths below replaces the drawn version and still gets the same camera effects.
 
@@ -177,8 +179,23 @@ node tools/mp3-gain.js 임시-소리/yeah.mp3 임시-소리/yeah-loud.mp3 15
 ```
 
 ## Swapping sounds
-Put an `assets/sfx/<key>.mp3` file in place. Any missing sound is replaced by a synthesized placeholder.
-Left/right positioning only applies to the synthesized sounds, not to mp3 files.
+Put an `assets/sfx/<key>.mp3` file in place, or add a line to `music` in `data/config.js` with the file's path. Any missing sound is replaced by a synthesized placeholder.
+
+Sound effect files in use now (all in `임시-소리/`):
+
+| Key | File | When it plays |
+|---|---|---|
+| `door` | `SFX_door_open_and_closing.mp3` | Opening or closing a door |
+| `scream` | `SFX_the_jumpscare-loud.mp3` | Jumpscare. Keeps playing over the game over screen. A copy of the original made 3 dB louder |
+| `static` | `SFX_noise.mp3` | While the camera is up |
+| `atdoor_L` `atdoor_R` | `monster_at_door-left.wav` `-right.wav` | A monster arrives at the left or right door |
+
+- `start` skips the silence at the beginning of a file, so the sound starts the moment you press the button.
+- The game cannot position a sound file left or right (a `file://` limit), only the synthesized sounds. For a sound where direction is a clue, make a left and a right copy and register them as `<key>_L` and `<key>_R`. This also trims silence:
+
+```bash
+node tools/sfx-wav.js 임시-소리/SFX_monster_at_door.mp3 임시-소리/monster_at_door-left.wav --pan=-0.8
+```
 
 `door` `light`(loop) `cam_switch` `cam_up` `step` `scream` `chime` `knock` `powerdown` `musicbox`(loop) `laugh` `clatter` `run` `ambient`(loop) `error` `sting` `ring` `breath` `alarm` `hour` `drone`(loop)
 

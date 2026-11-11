@@ -100,6 +100,7 @@ const UI = (() => {
     Fx.gradeCctv(f);
     Fx.vignette(f, 0.8);
     Fx.grain(f, 0.22);
+    Fx.mood(f);
     // 화면에 찍힌 글자
     if (Math.floor(t * 1.5) % 2 === 0) { f.fillStyle = THEME.red; f.beginPath(); f.arc(1096, 60, 8, 0, 7); f.fill(); }
     T(f, 'REC', 1114, 67, { size: 20, bold: true, mono: true, color: '#efe9dc', track: 2 });
