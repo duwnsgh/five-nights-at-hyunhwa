@@ -1,19 +1,46 @@
 // =====================================================================
-//  화면: 타이틀 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 전화
+//  화면: 로딩 / 타이틀 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 전화 / 일시정지
 // =====================================================================
 const UI = (() => {
   const CAM_BAR = { x: 340, y: 672, w: 500, h: 38 };
   const PHONE_BTN = { x: 905, y: 32, w: 76, h: 28 };
 
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  // 공통 판: 어두운 유리판에 호박색 테두리
+  function panel(c, x, y, w, h, o = {}) {
+    c.fillStyle = o.fill || THEME.ink; rr(c, x, y, w, h, o.r == null ? 6 : o.r); c.fill();
+    c.strokeStyle = o.line || THEME.line; c.lineWidth = 1; c.stroke();
+  }
   function drawButton(c, b) {
     const hov = hit(b, G.mouse.x, G.mouse.y);
-    T(c, (hov ? '>> ' : '') + b.label, b.x, b.y + b.h * 0.72, { size: b.size || 32, bold: true, color: hov ? '#fff' : '#bbb' });
+    if (hov) {
+      const g = c.createLinearGradient(b.x - 16, 0, b.x + b.w, 0);
+      g.addColorStop(0, 'rgba(255,184,77,0.3)'); g.addColorStop(1, 'rgba(255,184,77,0)');
+      c.fillStyle = g; c.fillRect(b.x - 16, b.y, b.w, b.h);
+      c.fillStyle = THEME.amber; c.fillRect(b.x - 16, b.y, 4, b.h);
+    }
+    T(c, b.label, b.x + (hov ? 8 : 0), b.y + b.h * 0.72, { size: b.size || 30, bold: true, color: hov ? '#fff' : '#cfcabc' });
   }
   function boxButton(c, b) {
     const hov = hit(b, G.mouse.x, G.mouse.y);
-    c.fillStyle = hov ? '#3a3a3a' : '#1e1e1e'; c.fillRect(b.x, b.y, b.w, b.h);
-    c.strokeStyle = '#777'; c.lineWidth = 2; c.strokeRect(b.x, b.y, b.w, b.h);
-    T(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + 8, { size: b.size || 22, bold: true, align: 'center' });
+    panel(c, b.x, b.y, b.w, b.h, { fill: hov ? 'rgba(255,184,77,0.24)' : 'rgba(16,17,18,0.92)', line: hov ? THEME.amber : 'rgba(255,255,255,0.28)', r: 4 });
+    T(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.size || 22) * 0.36, { size: b.size || 22, bold: true, align: 'center', color: hov ? '#fff' : '#ddd8ca' });
+  }
+  // 게임 시간(초) → "3:24 AM"
+  function clockText(sec) {
+    const mins = Math.floor(sec / CONFIG.hourSeconds * 60);
+    const h = Math.min(6, Math.floor(mins / 60)), m = mins % 60;
+    return `${h === 0 ? 12 : h}:${String(m).padStart(2, '0')} AM`;
+  }
+
+  // ----- 로딩 -----
+  function drawLoading(c) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
+    const total = PH.bakeList().length;
+    const p = Assets.settled() ? 0.5 + 0.5 * G.bakeI / total : 0.5 * Assets.progress();
+    T(c, '장비 점검 중', 640, 338, { size: 20, bold: true, align: 'center', color: THEME.amberDim, track: 4 });
+    c.strokeStyle = THEME.line; c.lineWidth = 1; c.strokeRect(440.5, 358.5, 400, 10);
+    c.fillStyle = THEME.amber; c.fillRect(443, 361, 395 * p, 5);
   }
 
   // ----- 타이틀 -----
@@ -21,38 +48,100 @@ const UI = (() => {
     const d = Save.data, b = [];
     if (CONFIG.exhibition) {
       b.push({ label: '게임 시작', act: () => Game.startNight(1) });
-      b.forEach((x, i) => Object.assign(x, { x: 100, y: 330 + i * 60, w: 440, h: 48 }));
+      b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
       return b;
     }
     b.push({ label: '새 게임', act: () => { d.maxNight = 1; Save.store(); Game.startNight(1); } });
     if (d.maxNight > 1) b.push({ label: `계속하기  (${d.maxNight}번째 밤)`, act: () => Game.startNight(d.maxNight) });
     if (d.unlock6) b.push({ label: '6번째 밤', act: () => Game.startNight(6) });
     if (d.unlockCustom) b.push({ label: '커스텀 나이트', act: () => { G.screen = 'custom'; } });
-    b.forEach((x, i) => Object.assign(x, { x: 100, y: 330 + i * 60, w: 440, h: 48 }));
+    b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
     return b;
   }
-  function drawTitle(c) {
-    c.fillStyle = '#050506'; c.fillRect(0, 0, G.W, G.H);
-    const bg = Assets.get('ui/title');
-    if (bg) c.drawImage(bg, 0, 0, G.W, G.H);
-    else {
-      const flick = Math.sin(G.t * 2.3) + Math.sin(G.t * 7.1) > 1.2;
-      PH.drawMonster(c, 'm4', 940, 1000, 2.0, { alpha: flick ? 0.6 : 0.35, filter: 'brightness(0.5) grayscale(0.6) contrast(1.3)' });
+  // Enter / Space: 전시 모드는 시작, 일반 모드는 이어하기(없으면 새 게임)
+  function titleDefault() {
+    const b = titleButtons();
+    (Save.data.maxNight > 1 && b[1] ? b[1] : b[0]).act();
+  }
+  // 낡아서 군데군데 벗겨진 인쇄 글자. 한 번 그려 두고 재사용합니다.
+  let logoCv = null;
+  function logo() {
+    if (logoCv) return logoCv;
+    const k = Math.min(2, G.scale || 1), cv = mkCanvas(Math.round(720 * k), Math.round(240 * k)), x = cv.getContext('2d');
+    x.scale(k, k);
+    T(x, 'FIVE NIGHTS', 2, 104, { size: 104, font: 'Impact,"Arial Black","Malgun Gothic",sans-serif', color: '#ece6d8', track: 5 });
+    T(x, 'at', 6, 190, { size: 42, bold: true, color: '#bfb9aa' });
+    T(x, '현화', 64, 208, { size: 96, bold: true, color: THEME.red });
+    x.globalCompositeOperation = 'destination-out';
+    let s = 91;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 900; i++) {
+      x.globalAlpha = 0.15 + rnd() * 0.6;
+      x.fillRect(rnd() * 720, rnd() * 240, 1 + rnd() * 3, 1 + rnd() * 2);
     }
-    PH.noise(c, 0.1);
-    T(c, 'Five Nights', 100, 150, { size: 70, bold: true });
-    T(c, 'at 현화', 100, 232, { size: 70, bold: true });
+    for (let i = 0; i < 26; i++) {
+      x.globalAlpha = 0.25 + rnd() * 0.4;
+      x.fillRect(rnd() * 720, rnd() * 240, 10 + rnd() * 90, 1);
+    }
+    logoCv = cv;
+    return cv;
+  }
+  // 타이틀 배경: 실제 감시 화면. 깜빡일 때마다 복도 끝의 그림자가 조금씩 다가옵니다.
+  function drawTitleFeed(c) {
+    const t = G.t, CYCLE = 8, calm = Save.data.reduceFlash;
+    const phase = Math.floor(t / CYCLE) % 4;
+    const pos = [null, [640, 430, 0.2], [650, 490, 0.42], [620, 650, 0.92]][phase];
+    const f = Fx.feedBegin();
+    f.save();
+    f.translate(-40 + Math.sin(t * 0.22) * 34, -22); f.scale(1.0625, 1.0625);
+    f.drawImage(PH.camBase('westHall'), 0, 0, 1280, 720);
+    if (pos) PH.drawMonster(f, 'm4', pos[0], pos[1], pos[2], { dark: true, body: true, alive: true });
+    f.restore();
+    Fx.gradeCctv(f);
+    Fx.vignette(f, 0.8);
+    Fx.grain(f, 0.22);
+    Fx.mood(f);
+    // 화면에 찍힌 글자
+    if (Math.floor(t * 1.5) % 2 === 0) { f.fillStyle = THEME.red; f.beginPath(); f.arc(1096, 60, 8, 0, 7); f.fill(); }
+    T(f, 'REC', 1114, 67, { size: 20, bold: true, mono: true, color: '#efe9dc', track: 2 });
+    T(f, 'CAM 2A', 1226, 104, { size: 22, bold: true, mono: true, align: 'right', color: THEME.amber });
+    T(f, '서쪽 복도', 1226, 130, { size: 17, bold: true, align: 'right', color: '#d9d4c6' });
+    const blink = !calm && (t % CYCLE) < 0.24;
+    if (blink) PH.noise(f, 0.75);
+    Fx.feedPresent(c, { glitch: blink ? 0.5 : 0 });
+    // 왼쪽을 어둡게 해 글자가 잘 보이도록
+    const g = c.createLinearGradient(0, 0, 800, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.9)'); g.addColorStop(0.62, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 800, G.H);
+  }
+  function drawTitle(c) {
+    const bg = Assets.get('ui/title');
+    if (bg) c.drawImage(bg, 0, 0, G.W, G.H); else drawTitleFeed(c);
+    const flicker = Save.data.reduceFlash ? 1 : (Math.sin(G.t * 11) + Math.sin(G.t * 23.7) > 1.72 ? 0.62 : 0.97);
+    c.save();
+    c.globalAlpha = flicker;
+    c.shadowColor = 'rgba(255,60,40,0.4)'; c.shadowBlur = 22;
+    c.drawImage(logo(), 96, 56, 720, 240);
+    c.restore();
     titleButtons().forEach(b => drawButton(c, b));
+    const st = Save.data.stats;
     if (CONFIG.exhibition) {
       const mins = Math.round(CONFIG.hourSeconds * 6 / 60);
-      T(c, `목표: 오전 6시까지 살아남기  (약 ${mins}분)`, 100, 300, { size: 22, color: '#ffd84a' });
-      if (Math.floor(G.t * 1.6) % 2 === 0) T(c, '아무 곳이나 클릭하면 시작', 100, 450, { size: 20, color: '#999' });
+      T(c, `오전 6시까지 살아남기  ·  약 ${mins}분`, 100, 328, { size: 21, bold: true, color: THEME.amber });
+      if (Math.floor(G.t * 1.6) % 2 === 0) T(c, '아무 곳이나 클릭하면 시작', 100, 432, { size: 19, color: '#a8a496' });
+      if (st.plays > 0) {
+        T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 496, { size: 19, color: '#c4bfb1' });
+        if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 524, { size: 19, mono: true, color: THEME.amber });
+      }
     } else {
       const stars = (Save.data.unlock6 ? '★' : '') + (Save.data.unlockCustom ? '★' : '');
-      if (stars) T(c, stars, 100, 300, { size: 30, color: '#ffd84a' });
+      if (stars) T(c, stars, 100, 332, { size: 28, color: THEME.amber });
     }
-    T(c, '조작: 마우스  ·  Space 카메라  ·  A / D 문  ·  Q / E 조명  ·  ← → 시선', 100, 660, { size: 16, color: '#777' });
-    T(c, 'v0.1 · 임시 그래픽', 1240, 700, { size: 14, align: 'right', color: '#555' });
+    T(c, CONFIG.caution, 100, 622, { size: 15, bold: true, color: '#d98e4a' });
+    T(c, '마우스  ·  Space 카메라  ·  A / D 문  ·  Q / E 조명  ·  ← → 시선', 100, 652, { size: 15, color: '#8f8b7e' });
+    const sound = Save.data.muted ? '꺼짐' : '켜짐', flash = Save.data.reduceFlash ? '켜짐' : '꺼짐';
+    T(c, `M 소리 ${sound}  ·  L 깜빡임 줄이기 ${flash}  ·  F 전체 화면`, 100, 678, { size: 15, color: '#8f8b7e' });
+    if (G.debug) T(c, 'R: 도전 기록 초기화', 1240, 676, { size: 14, align: 'right', color: '#6a6' });
   }
 
   // ----- 커스텀 나이트 -----
@@ -68,99 +157,294 @@ const UI = (() => {
     return b;
   }
   function drawCustom(c) {
-    c.fillStyle = '#070708'; c.fillRect(0, 0, G.W, G.H);
-    T(c, '커스텀 나이트', 640, 80, { size: 44, bold: true, align: 'center' });
-    T(c, 'AI 레벨 0 ~ 20', 640, 116, { size: 18, align: 'center', color: '#999' });
+    c.fillStyle = '#060707'; c.fillRect(0, 0, G.W, G.H);
+    T(c, '커스텀 나이트', 640, 76, { size: 42, bold: true, align: 'center', color: '#ece6d8' });
+    T(c, 'AI 레벨 0 ~ 20', 640, 112, { size: 17, align: 'center', color: THEME.amberDim, track: 2 });
     Object.keys(MONSTERS).forEach((id, i) => {
       const cx = 200 + i * 293;
-      c.fillStyle = '#141416'; c.fillRect(cx - 120, 150, 240, 400);
+      panel(c, cx - 120, 150, 240, 400, { fill: '#101112' });
       c.save(); c.beginPath(); c.rect(cx - 120, 150, 240, 300); c.clip();
-      PH.drawMonster(c, id, cx, 440, 0.62, {});
+      PH.drawMonster(c, id, cx, 440, 0.62, { kind: 'door', body: true, alive: true });
       c.restore();
-      T(c, MONSTERS[id].name, cx, 474, { size: 22, bold: true, align: 'center' });
-      T(c, String(G.customAI[id]), cx, 524, { size: 40, bold: true, align: 'center', mono: true });
+      T(c, MONSTERS[id].name, cx, 474, { size: 21, bold: true, align: 'center', color: '#ece6d8' });
+      T(c, String(G.customAI[id]), cx, 524, { size: 38, bold: true, align: 'center', mono: true, color: THEME.amber });
     });
     customButtons().forEach(b => boxButton(c, b));
+    Fx.vignette(c, 0.5);
   }
 
   // ----- 밤 시작 -----
   function drawIntro(c) {
     const t = G.introT, S = G.S;
-    c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
-    c.save(); c.globalAlpha = t > 2.8 ? Math.max(0, 1 - (t - 2.8) / 0.7) : 1;
-    T(c, '12:00 AM', 640, 330, { size: 60, bold: true, align: 'center' });
-    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 640, 395, { size: 32, align: 'center', color: '#ccc' });
+    c.fillStyle = '#020202'; c.fillRect(0, 0, G.W, G.H);
+    c.save();
+    c.globalAlpha = t > 2.8 ? Math.max(0, 1 - (t - 2.8) / 0.7) : 1;
+    // 왼쪽부터 글자가 찍혀 나옴
+    c.save(); c.beginPath(); c.rect(400, 262, 480 * clamp01(t / 0.7), 90); c.clip();
+    T(c, '12:00 AM', 640, 332, { size: 68, bold: true, mono: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, glowSize: 22 });
+    c.restore();
+    if (t > 0.8) T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 640, 392, { size: 28, bold: true, align: 'center', color: '#cfcabc', track: 6 });
     c.restore();
     if (t < 0.4) PH.noise(c, 1 - t / 0.4);
+    Fx.scanlines(c, 0.25);
+    Fx.vignette(c, 0.6);
   }
 
-  // ----- 6AM -----
+  // ----- 6AM: 어둠이 걷히고 해가 뜸 -----
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const rgb = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+  // 부드러운 햇살 (한 번 그려 두고 재사용)
+  let raysCv = null;
+  function rays() {
+    if (raysCv) return raysCv;
+    raysCv = mkCanvas(640, 360);
+    const x = raysCv.getContext('2d');
+    x.filter = 'blur(6px)';
+    x.translate(320, 360);
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI / 2 + (i - 4) * 0.21;
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, 520);
+      g.addColorStop(0, 'rgba(255,220,160,0.22)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.moveTo(0, 0);
+      x.lineTo(Math.cos(a - 0.05) * 560, Math.sin(a - 0.05) * 560);
+      x.lineTo(Math.cos(a + 0.05) * 560, Math.sin(a + 0.05) * 560);
+      x.closePath(); x.fill();
+    }
+    return raysCv;
+  }
   function drawWin(c) {
-    const t = G.winT;
-    c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
-    const p = Math.min(1, Math.max(0, (t - 1) / 1.6));
-    c.save(); c.beginPath(); c.rect(500, 270, 130, 110); c.clip();
-    T(c, '5', 620, 360 - p * 110, { size: 100, bold: true, align: 'right', mono: true });
-    T(c, '6', 620, 470 - p * 110, { size: 100, bold: true, align: 'right', mono: true });
+    const t = G.winT, S = G.S, W = G.W, H = G.H;
+    const dawn = clamp01((t - 1.2) / 6.5);
+    let g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgb(mix([1, 1, 4], [36, 52, 96], dawn)));
+    g.addColorStop(0.62, rgb(mix([0, 0, 0], [150, 74, 62], dawn)));
+    g.addColorStop(1, rgb(mix([0, 0, 0], [255, 178, 96], dawn)));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // 지평선의 해
+    const sy = H + 150 - dawn * 150, sr = 220 + dawn * 340;
+    g = c.createRadialGradient(640, sy, 20, 640, sy, sr);
+    g.addColorStop(0, `rgba(255,236,190,${dawn * 0.95})`); g.addColorStop(0.4, `rgba(255,190,110,${dawn * 0.55})`); g.addColorStop(1, 'rgba(255,160,80,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // 햇살
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = dawn;
+    c.drawImage(rays(), 0, sy - H, W, H);
     c.restore();
-    T(c, 'AM', 640, 360, { size: 100, bold: true, mono: true });
-    if (t > 3) T(c, CONFIG.exhibition ? '생존 성공! 축하합니다!' : G.S.custom ? '커스텀 나이트 생존!' : `${G.S.night}번째 밤 생존!`, 640, 470, { size: 30, align: 'center', color: '#ffd84a' });
+    // 떠오르는 먼지
+    for (let i = 0; i < 46; i++) {
+      const sp = 14 + Fx.hash(i, 3) * 34, px = Fx.hash(i, 1) * W + Math.sin(t * 0.6 + i) * 22;
+      const py = H - ((Fx.hash(i, 2) * H + t * sp) % H), size = 1 + Fx.hash(i, 4) * 2.6;
+      c.fillStyle = `rgba(255,234,190,${(0.12 + Fx.hash(i, 5) * 0.5) * clamp01(t - 1)})`;
+      c.fillRect(px, py, size, size);
+    }
+    // 5 → 6 넘어가는 시계
+    const p = Math.min(1, Math.max(0, (t - 1) / 1.6));
+    const opts = { size: 112, bold: true, mono: true, color: '#fff6e0', glow: 'rgba(255,190,110,0.8)', glowSize: 24 };
+    c.save(); c.beginPath(); c.rect(490, 250, 140, 125); c.clip();
+    T(c, '5', 622, 360 - p * 125, { ...opts, align: 'right' });
+    T(c, '6', 622, 485 - p * 125, { ...opts, align: 'right' });
+    c.restore();
+    T(c, 'AM', 640, 360, opts);
+    if (t > 3) {
+      const fade = clamp01((t - 3) / 0.5);
+      c.save(); c.globalAlpha = fade;
+      T(c, CONFIG.exhibition ? '생존 성공!' : S.custom ? '커스텀 나이트 생존!' : `${S.night}번째 밤 생존!`, 640, 450, { size: 40, bold: true, align: 'center', color: '#fff', glow: 'rgba(90,30,10,0.9)', glowSize: 12 });
+      T(c, S.powerOut ? '정전 속에서 간신히 살아남았습니다' : `남은 전력 ${Math.max(0, Math.ceil(S.power))}%`, 640, 490, { size: 20, bold: true, align: 'center', color: '#fff2d8', glow: 'rgba(60,20,10,0.9)', glowSize: 8 });
+      T(c, '클릭하면 계속', 640, 670, { size: 15, align: 'center', color: 'rgba(40,20,10,0.75)' });
+      c.restore();
+    }
+    Fx.vignette(c, 0.5 * (1 - dawn * 0.7));
+    Fx.grain(c, 0.1);
   }
 
   // ----- 게임 오버 -----
   function drawJumpscare(c) {
-    const js = G.S.jumpscare, img = Assets.get('jumpscare/' + js.who);
+    const js = G.S.jumpscare, img = Assets.get('jumpscare/' + js.who), calm = Save.data.reduceFlash;
     if (img) {
-      const s = 1 + Math.min(js.t, 1) * 0.25, sh = 24;
+      const s = 1 + Math.min(js.t, 1) * 0.25, sh = calm ? 6 : 24;
       const w = G.W * s, h = G.H * s;
       c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
       c.drawImage(img, (G.W - w) / 2 + (Math.random() - 0.5) * sh, (G.H - h) / 2 + (Math.random() - 0.5) * sh, w, h);
     } else PH.drawJump(c, js.who, js.t);
-    if (js.t < 0.07) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, 0, G.W, G.H); }
+    if (!calm) {
+      Fx.chroma(c, G.canvas, 5 + Math.random() * 10, 0.42);
+      Fx.tear(c, G.canvas, 0.45, Math.floor(G.t * 30));
+      if (js.t < 0.07) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, 0, G.W, G.H); }
+    }
+    PH.noise(c, calm ? 0.05 : 0.14);
+    Fx.scanlines(c, 0.2);
+    Fx.vignette(c, 0.72);
+  }
+  function deadTip() {
+    if (G.deadInBlackout) return CONFIG.blackoutTip;
+    const d = MONSTERS[G.deadBy];
+    return (d && d.tip) || '';
   }
   function drawDead(c) {
-    c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
-    PH.noise(c, Math.max(0.25, 1 - G.deadT / 2));
-    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(0, 0, G.W, G.H);
-    T(c, 'GAME OVER', 640, 340, { size: 76, bold: true, align: 'center', mono: true });
-    if (G.deadBy) T(c, `${MONSTERS[G.deadBy].name}에게 잡혔습니다`, 640, 400, { size: 24, align: 'center', color: '#bbb' });
-    if (G.deadT > 2) T(c, '클릭하면 타이틀로', 640, 660, { size: 16, align: 'center', color: '#777' });
+    c.fillStyle = '#040202'; c.fillRect(0, 0, G.W, G.H);
+    PH.noise(c, Math.max(0.16, 0.95 - G.deadT / 1.6));
+    // 잡은 괴물이 어둠 속에 남아 있음
+    if (G.deadBy) {
+      c.save(); c.globalAlpha = clamp01(G.deadT / 2) * 0.5;
+      PH.drawMonster(c, G.deadBy, 1040, 790, 1.5, { dark: true, body: true, alive: true });
+      c.restore();
+    }
+    const g = c.createLinearGradient(0, 0, G.W, 0);
+    g.addColorStop(0, 'rgba(60,4,2,0.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, G.W, G.H);
+    const jx = !Save.data.reduceFlash && Fx.hash(1, Math.floor(G.t * 9)) > 0.9 ? 5 : 0;
+    T(c, 'GAME OVER', 100 + jx, 210, { size: 88, font: 'Impact,"Arial Black",sans-serif', color: '#e9e2d2', glow: 'rgba(255,50,30,0.65)', glowSize: 24, track: 5 });
+    c.fillStyle = THEME.red; c.fillRect(100, 228, 410, 4);
+    if (G.deadBy) T(c, `${MONSTERS[G.deadBy].name}에게 잡혔습니다`, 100, 276, { size: 25, bold: true, color: '#efe9dc' });
+    T(c, `${clockText(G.deadTime)}까지 버텼습니다`, 100, 310, { size: 19, mono: true, color: THEME.amber });
+    const tip = deadTip();
+    if (tip && G.deadT > 0.8) {
+      const lines = wrapText(c, tip, 640, 21);
+      panel(c, 100, 352, 690, 62 + lines.length * 32);
+      c.fillStyle = THEME.amber; c.fillRect(100, 352, 4, 62 + lines.length * 32);
+      T(c, '다음에는 이렇게', 124, 382, { size: 15, bold: true, color: THEME.amber, track: 2 });
+      lines.forEach((l, i) => T(c, l, 124, 416 + i * 32, { size: 21, color: '#efe9dc' }));
+    }
+    if (G.deadT > 2) T(c, '클릭하면 다시 도전  ·  Esc 타이틀로', 100, 660, { size: 16, color: '#a8a496' });
+    Fx.scanlines(c, 0.2);
+    Fx.vignette(c, 0.7);
+  }
+
+  // ----- 일시정지 -----
+  function pauseButtons() {
+    return [
+      { x: 500, y: 340, w: 280, h: 56, label: '계속하기', act: () => Game.setPaused(false) },
+      { x: 500, y: 410, w: 280, h: 56, label: '타이틀로', act: () => Game.toTitle() },
+    ];
+  }
+  function drawPause(c) {
+    c.fillStyle = 'rgba(0,0,0,0.78)'; c.fillRect(0, 0, G.W, G.H);
+    T(c, '일시정지', 640, 290, { size: 46, bold: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, track: 8 });
+    pauseButtons().forEach(b => boxButton(c, b));
+    T(c, 'Esc 계속하기', 640, 510, { size: 16, align: 'center', color: '#8f8b7e' });
   }
 
   // ----- HUD -----
+  function toast(text, color) {
+    if (!G.S) return;
+    G.S.toasts.push({ text, color: color || '#fff', t: 0 });
+    if (G.S.toasts.length > 3) G.S.toasts.shift();
+  }
+  function tick(dt) {
+    const S = G.S;
+    S.cues.left = Math.max(0, S.cues.left - dt * 0.8);
+    S.cues.right = Math.max(0, S.cues.right - dt * 0.8);
+    S.hourFlash = Math.max(0, S.hourFlash - dt * 0.7);
+    S.toasts.forEach(x => { x.t += dt; });
+    S.toasts = S.toasts.filter(x => x.t < 2.6);
+  }
   function drawHUD(c) {
     const S = G.S;
+    // 시계와 밤 진행도
     const hour = Math.min(5, Math.floor(S.time / CONFIG.hourSeconds));
-    T(c, `${hour === 0 ? 12 : hour} AM`, 1240, 66, { size: 46, bold: true, align: 'right', mono: true });
-    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 1240, 98, { size: 20, align: 'right', color: '#ccc' });
-    T(c, `남은 전력: ${Math.max(0, Math.ceil(S.power))}%`, 36, 640, { size: 24, bold: true });
-    T(c, '사용량:', 36, 682, { size: 20 });
-    for (let i = 0; i < S.usage; i++) {
-      c.fillStyle = i < 2 ? '#3fbf4a' : i < 3 ? '#e2c23a' : '#e04040';
-      c.fillRect(114 + i * 24, 662, 18, 26);
+    panel(c, 1068, 22, 190, 104);
+    T(c, `${hour === 0 ? 12 : hour} AM`, 1244, 68, { size: 44, bold: true, align: 'right', mono: true, color: S.hourFlash > 0 ? '#fff2c4' : THEME.amber, glow: THEME.amberGlow, glowSize: S.hourFlash > 0 ? 26 : 12 });
+    const prog = S.time / CONFIG.hourSeconds;
+    for (let i = 0; i < 6; i++) {
+      const x = 1084 + i * 27.6;
+      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x, 80, 24, 5);
+      c.fillStyle = THEME.amber; c.fillRect(x, 80, 24 * clamp01(prog - i), 5);
     }
+    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 1244, 110, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
+
+    // 전력 계기판
+    const pct = Math.max(0, Math.ceil(S.power));
+    const low = S.power <= CONFIG.power.lowWarning;
+    const blink = low && Math.floor(G.t * 3) % 2 === 0;
+    panel(c, 22, 590, 296, 110, { line: low ? 'rgba(255,74,58,0.65)' : THEME.line });
+    T(c, '전력', 38, 620, { size: 16, bold: true, color: low ? THEME.red : THEME.amberDim, track: 3 });
+    T(c, `${pct}%`, 302, 624, { size: 30, bold: true, mono: true, align: 'right', color: blink ? THEME.red : low ? '#ffb0a0' : '#efe9dc' });
+    const cells = 14, cw = 264 / cells;
+    for (let i = 0; i < cells; i++) {
+      const on = (i + 0.5) / cells * 100 <= S.power;
+      c.fillStyle = on ? (low ? THEME.red : pct < 50 ? THEME.amber : THEME.phos) : 'rgba(255,255,255,0.08)';
+      c.fillRect(38 + i * cw, 634, cw - 3, 16);
+    }
+    T(c, '사용량', 38, 682, { size: 15, bold: true, color: '#a8a496' });
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = i >= S.usage ? 'rgba(255,255,255,0.08)' : i < 2 ? THEME.phos : i < 3 ? THEME.amber : THEME.red;
+      c.fillRect(100 + i * 24, 668, 19, 17);
+    }
+    S.toasts.forEach((x, i) => {
+      c.save(); c.globalAlpha = Math.min(1, (2.6 - x.t) / 0.6);
+      T(c, x.text, 38, 572 - i * 30, { size: 22, bold: true, color: x.color, glow: 'rgba(0,0,0,0.9)', glowSize: 6 });
+      c.restore();
+    });
   }
   function drawCamBar(c) {
-    const b = CAM_BAR, hov = hit(b, G.mouse.x, G.mouse.y);
-    c.fillStyle = hov ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)'; c.fillRect(b.x, b.y, b.w, b.h);
-    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2; c.strokeRect(b.x, b.y, b.w, b.h);
-    const a = G.S.camUp ? '▼' : '▲';
-    T(c, `${a}${a}   카메라   ${a}${a}`, b.x + b.w / 2, b.y + 26, { size: 18, bold: true, align: 'center' });
+    const b = CAM_BAR, hov = hit(b, G.mouse.x, G.mouse.y), up = G.S.camUp;
+    panel(c, b.x, b.y, b.w, b.h, { fill: hov ? 'rgba(255,184,77,0.26)' : 'rgba(10,11,12,0.68)', line: hov ? THEME.amber : THEME.line, r: 4 });
+    const a = up ? '▼' : '▲';
+    T(c, `${a}  ${up ? '카메라 내리기' : '카메라'}  ${a}`, b.x + b.w / 2, b.y + 26, { size: 17, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 2 });
+  }
+  // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (소리를 못 듣는 환경 대비)
+  function drawCues(c) {
+    if (!CONFIG.visualCues) return;
+    const cu = G.S.cues;
+    [['left', 0, 130], ['right', G.W, G.W - 130]].forEach(([side, x0, x1]) => {
+      const a = cu[side];
+      if (a <= 0) return;
+      const g = c.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, `rgba(210,34,22,${0.46 * Math.min(1, a)})`); g.addColorStop(1, 'rgba(210,34,22,0)');
+      c.fillStyle = g; c.fillRect(Math.min(x0, x1), 0, 130, G.H);
+    });
+  }
+  // 첫날 초반: 문과 버튼이 화면 밖에 있다는 것을 알려 줌
+  function drawHints(c) {
+    const S = G.S;
+    if (S.custom || S.night !== 1 || S.camUp || S.time > 25) return;
+    const fade = Math.min(1, (25 - S.time) / 3);
+    const hint = (text, x, align) => {
+      c.save(); c.globalAlpha = fade;
+      T(c, text, x, 360, { size: 18, bold: true, align, color: THEME.amber, glow: 'rgba(0,0,0,0.95)', glowSize: 8 });
+      c.restore();
+    };
+    if (S.scrollX > 40) hint('◀ 왼쪽 문', 24, 'left');
+    if (S.scrollX < CONFIG.officeWidth - G.W - 40) hint('오른쪽 문 ▶', G.W - 24, 'right');
   }
   function phoneLine() {
     const S = G.S;
     if (!S.phoneOn || S.phoneT < 1) return null;
     const lines = PHONE[S.night], idx = Math.floor((S.phoneT - 1) / CONFIG.phoneLineSec);
-    return lines && idx < lines.length ? lines[idx] : null;
+    if (!lines || idx >= lines.length) return null;
+    return lines[idx].replace(/\{(m\d)\}/g, (all, id) => (MONSTERS[id] ? MONSTERS[id].name : all));
   }
   function drawPhone(c) {
     const line = phoneLine();
     if (!line) return;
-    c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(290, 24, 700, 86);
-    c.strokeStyle = 'rgba(255,255,255,0.3)'; c.strokeRect(290, 24, 700, 86);
-    T(c, '☎ 전화', 306, 48, { size: 15, bold: true, color: '#8fd' });
-    wrapText(c, line, 590, 19).slice(0, 2).forEach((l, i) => T(c, l, 306, 76 + i * 26, { size: 19 }));
-    boxButton(c, { ...PHONE_BTN, label: '음소거', size: 14 });
+    panel(c, 290, 22, 700, 90, { fill: 'rgba(6,8,8,0.86)' });
+    c.fillStyle = THEME.phos; c.fillRect(290, 22, 4, 90);
+    T(c, '전화 수신 중', 308, 46, { size: 14, bold: true, color: THEME.phos, track: 2 });
+    wrapText(c, line, 590, 19).slice(0, 2).forEach((l, i) => T(c, l, 308, 74 + i * 26, { size: 19, color: '#efe9dc' }));
+    boxButton(c, { ...PHONE_BTN, label: '건너뛰기', size: 14 });
+  }
+
+  // ----- 마우스 커서 모양 -----
+  function wantsPointer() {
+    const { x, y } = G.mouse;
+    switch (G.screen) {
+      case 'title': return CONFIG.exhibition || titleButtons().some(b => hit(b, x, y));
+      case 'custom': return customButtons().some(b => hit(b, x, y));
+      case 'dead': return G.deadT > 2;
+      case 'win': return G.winT > 3;
+      case 'play': {
+        const S = G.S;
+        if (G.paused) return pauseButtons().some(b => hit(b, x, y));
+        if (S.jumpscare) return false;
+        if (phoneLine() && hit(PHONE_BTN, x, y)) return true;
+        if (S.powerOut) return false;
+        if (S.camUp && S.camAnim >= 1) return !!Camera.roomAt(x, y);
+        return S.camAnim <= 0 && Office.buttonAt(x, y);
+      }
+      default: return false;
+    }
   }
 
   // ----- 클릭 -----
@@ -171,9 +455,11 @@ const UI = (() => {
       return;
     }
     if (G.screen === 'custom') { const b = customButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
-    if (G.screen === 'dead' && G.deadT > 2) { G.screen = 'title'; return; }
+    if (G.screen === 'dead' && G.deadT > 2) { Game.retry(); return; }
+    if (G.screen === 'win' && G.winT > 3) { G.winT = 99; return; }
     if (G.screen === 'play') {
       const S = G.S;
+      if (G.paused) { const b = pauseButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
       if (S.jumpscare) return;
       if (phoneLine() && hit(PHONE_BTN, mx, my)) { S.phoneOn = false; return; }
       if (S.powerOut) return;
@@ -182,5 +468,8 @@ const UI = (() => {
     }
   }
 
-  return { CAM_BAR, drawTitle, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead, drawHUD, drawCamBar, drawPhone, click };
+  return {
+    CAM_BAR, clockText, logo, rays, drawLoading, drawTitle, titleDefault, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
+    drawPause, drawHUD, drawCamBar, drawCues, drawHints, drawPhone, phoneLine, toast, tick, wantsPointer, click,
+  };
 })();
