@@ -32,7 +32,8 @@ const Office = (() => {
     else { S.lightR = !S.lightR; if (S.lightR) S.lightL = false; }
     const on = side === 'left' ? S.lightL : S.lightR;
     const m = on && atDoor(side);
-    if (m && !m.seen) { m.seen = true; Sfx.play('sting'); }
+    // 문 앞의 괴물을 조명으로 처음 확인한 순간의 소리 (그쪽 문 방향에서 들림)
+    if (m && !m.seen) { m.seen = true; Sfx.play('atdoor', { pan: side === 'left' ? -0.85 : 0.85, or: 'sting' }); }
   }
   function update(dt) {
     const S = G.S;
@@ -205,17 +206,6 @@ const Camera = (() => {
     if (r && r !== S.curCam) { S.curCam = r; S.camBlip = 0.3; Sfx.play('cam_switch'); }
   }
   function click(mx, my) { const r = roomAt(mx, my); if (r) { select(r); return true; } return false; }
-  // ← → : 이전 / 다음 카메라
-  function cycle(dir) {
-    const list = Object.keys(ROOMS), i = list.indexOf(G.S.curCam);
-    select(list[(i + dir + list.length) % list.length]);
-  }
-  // 숫자키: 그 번호의 카메라로 (1 을 다시 누르면 1A → 1B → 1C 순환)
-  function selectGroup(digit) {
-    const list = Object.keys(ROOMS).filter(r => ROOMS[r].cam[0] === digit)
-      .sort((a, b) => (ROOMS[a].cam < ROOMS[b].cam ? -1 : 1));
-    if (list.length) select(list[(list.indexOf(G.S.curCam) + 1) % list.length]);
-  }
 
   function drawFeed(f, room) {
     const S = G.S, pan = Math.sin(G.t * 0.4) * 40;
@@ -331,5 +321,5 @@ const Camera = (() => {
     Fx.feedPresent(c, { glitch: Math.min(0.7, glitch) });
     drawMap(c);
   }
-  return { toggle, forceDown, update, click, render, select, roomAt, cycle, selectGroup };
+  return { toggle, forceDown, update, click, render, select, roomAt };
 })();

@@ -79,7 +79,7 @@ const Power = {
 const AI = (() => {
   function create(id, ai) {
     return { id, ai, room: MONSTERS[id].start, timer: 0, inOffice: false, officeTimer: 0,
-      stage: 0, running: false, runT: 0, runDur: 1, runWait: 0, pending: 0, seen: false,
+      stage: 0, running: false, runT: 0, runDur: 1, camWas: false, pending: 0, seen: false,
       doorT: 0, warned: false };
   }
   const roll = ai => ai > 0 && (Math.floor(Math.random() * 20) + 1) <= ai;
@@ -97,7 +97,7 @@ const AI = (() => {
     const S = G.S, old = m.room, d = MONSTERS[m.id], pan = panOf(d);
     m.room = room; m.seen = false; m.doorT = 0; m.warned = false;
     if (camOn() && (S.curCam === old || S.curCam === room)) S.camDisrupt = 1.5 + Math.random() * 2;
-    if (room === 'leftDoor' || room === 'rightDoor') { Sfx.play('atdoor', { vol: 1, pan, or: 'step' }); cue(d.side, 1); }
+    if (room === 'leftDoor' || room === 'rightDoor') { Sfx.play('step', { vol: 1, pan }); cue(d.side, 1); }
     else if (room === 'westCorner' || room === 'eastCorner') { Sfx.play('step', { vol: 0.5, pan: pan * 0.7 }); cue(d.side, 0.4); }
     else if (room === 'kitchen') Sfx.play('clatter', { vol: 0.6, pan: 0.4 });
     else Sfx.play('step', { vol: 0.15, pan: pan * 0.4 });
@@ -151,17 +151,22 @@ const AI = (() => {
   function runner(m, d, dt, opp) {
     const S = G.S;
     if (m.running) { m.runT -= dt; if (m.runT <= 0) arrive(m, d); return; }
+    // 복도 카메라(CAM 2A)를 막 보기 시작한 순간인지 (보고 있는 동안 계속이 아니라, 그 순간 한 번)
+    const cam = watching(d.runRoom), looked = cam && !m.camWas;
+    m.camWas = cam;
     if (m.stage >= 3) {
-      m.runWait -= dt;
-      if (watching(d.runRoom) || m.runWait <= 0) startRun(m, d);
+      // 커튼 밖으로 나온 뒤에는 플레이어가 복도 카메라(CAM 2A)를 보는 순간에만 달려옵니다.
+      // 그때 문이 닫혀 있으면 달리지 않고, 다음에 그 카메라를 볼 때로 미룹니다.
+      const closed = d.side === 'left' ? S.doorL : S.doorR;
+      if (looked && !closed) startRun(m, d);
       return;
     }
     // 카메라를 보고 있는 동안에는 단계가 오르지 않음
-    if (opp && !S.camUp && roll(m.ai)) { m.stage++; if (m.stage >= 3) m.runWait = d.runWait; }
+    if (opp && !S.camUp && roll(m.ai)) m.stage++;
   }
   function startRun(m, d) {
     m.running = true;
-    m.runDur = watching(d.runRoom) ? d.runDurWatched : d.runDur;
+    m.runDur = d.runDur;
     m.runT = m.runDur;
     m.room = d.runRoom;
     Sfx.play('run', { pan: panOf(d) });

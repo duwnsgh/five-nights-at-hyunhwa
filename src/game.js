@@ -288,11 +288,7 @@ const Game = (() => {
     if (G.paused) { if (confirm) { e.preventDefault(); setPaused(false); } return; }
     if (S.jumpscare) return;
     if (k === ' ' || k === 's') { e.preventDefault(); if (!e.repeat) Camera.toggle(); }
-    if (S.camUp && S.camAnim >= 1 && !e.repeat) {
-      if (k === 'arrowleft') Camera.cycle(-1);
-      if (k === 'arrowright') Camera.cycle(1);
-      if (k >= '1' && k <= '7') Camera.selectGroup(k);
-    }
+    // 카메라 전환은 도면을 마우스로 눌러서만 합니다 (키보드로는 옮겨 다닐 수 없음)
     if (S.camAnim <= 0 && !e.repeat) {
       if (k === 'a') Office.toggleDoor('left');
       if (k === 'd') Office.toggleDoor('right');

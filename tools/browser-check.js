@@ -48,7 +48,7 @@ async function main() {
     check('Space 로 카메라 올라감', await waitFor(js, `G.S.camUp && G.S.camAnim >= 1`, 2000));
     await key('Digit4', '4', 52);
     await sleep(50);
-    check('숫자키로 카메라 전환', await js(`G.S.curCam === 'eastHall'`));
+    check('숫자키로는 카메라가 바뀌지 않음', await js(`G.S.curCam === 'stage'`));
     await key('Space', ' ', 32);
     await waitFor(js, `G.S.camAnim <= 0`, 2000);
 

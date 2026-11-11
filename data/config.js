@@ -44,7 +44,7 @@ window.CONFIG = {
     door:   { file: '임시-소리/SFX_door_open_and_closing.mp3', volume: 0.8, start: 0.38 },   // 문 여닫기
     scream: { file: '임시-소리/SFX_the_jumpscare-loud.mp3', volume: 1, start: 0.32 },        // 점프스케어 (원본을 3 dB 키운 사본)
     static: { file: '임시-소리/SFX_noise.mp3', volume: 0.18, start: 0.2 },                   // 카메라를 보는 동안의 지직거림
-    // 괴물이 문 앞에 도착했을 때. 어느 쪽 문인지 들리도록 왼쪽용/오른쪽용 파일이 따로 있습니다.
+    // 문 앞의 괴물을 조명으로 확인했을 때. 어느 쪽 문인지 들리도록 왼쪽용/오른쪽용 파일이 따로 있습니다.
     // (SFX_monster_at_door.mp3 를 tools/sfx-wav.js 로 변환한 것)
     atdoor_L: { file: '임시-소리/monster_at_door-left.wav', volume: 0.9 },
     atdoor_R: { file: '임시-소리/monster_at_door-right.wav', volume: 0.9 },
@@ -145,9 +145,9 @@ window.MONSTERS = {
   m3: {
     name: '외계인 마유빈', color: '#e04848', type: 'runner', side: 'left',
     sprite: { file: 'monsters/m3', bust: true, h: 260, bottom: 150, eyes: [[150, 200], [290, 215]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
-    tip: '카메라를 오래 안 보면 커튼 무대(CAM 1C)에서 튀어나와요. 달리는 소리가 들리면 바로 왼쪽 문(A)!',
-    start: 'cove', interval: 5.01, runRoom: 'westHall', runWait: 12,
-    runDur: 2.2, runDurWatched: 2.8,   // 복도를 달려오는 시간(초): 평소 / CAM 2A 로 보고 있을 때
+    tip: '커튼 무대(CAM 1C)가 비어 있으면, 서쪽 복도(CAM 2A)를 보는 순간 달려와요. 달려오는 게 보이면 카메라를 내리고 바로 왼쪽 문(A)! 문을 닫고 보면 오지 않아요.',
+    start: 'cove', interval: 5.01, runRoom: 'westHall',
+    runDur: 2.8,               // CAM 2A 에 달려오는 모습이 보인 뒤 사무실에 도착하기까지의 시간(초). 이 안에 왼쪽 문을 닫아야 합니다.
     camRooms: [],
   },
   m4: {

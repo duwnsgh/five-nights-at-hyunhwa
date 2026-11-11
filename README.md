@@ -26,7 +26,7 @@ It is plain HTML5 Canvas and JavaScript, with no build step.
 |---|---|
 | Move the mouse to the screen edges / ← → | Look left and right in the office |
 | Hover over the "카메라" bar at the bottom / Space | Raise or lower the CCTV |
-| Click the map / ← → / number keys (while the camera is up) | Switch camera. Pressing `1` again cycles 1A → 1B → 1C |
+| Click the map (while the camera is up) | Switch camera. Cameras cannot be switched with the keyboard |
 | Click the red button / A, D | Left / right door |
 | Click the white button / Q, E | Left / right light |
 | Enter or Space | Start, retry, or continue on the title, game over and clear screens |
@@ -43,7 +43,7 @@ Letter keys work the same whether the keyboard is in Korean or English input mod
 - **괴물1 (left) and 괴물2 (right):** walk along the corridors to the doors. If the door is closed when they reach it, they go back to the hall.
   If the door is open while you are looking at the camera, they sneak into the office. When you lower the camera, the jumpscare plays.
   If the door stays open while the camera is down, they burst in after `patience` seconds (8 s in exhibition mode). They creep closer the longer they wait. For the last 3 s you hear breathing and can see their eyes in the dark doorway, even with the light off.
-- **괴물3 (curtain stage, CAM 1C):** advances one stage at a time while you are not watching the cameras. At stage 3 it runs down the west corridor (about 2 s to react).
+- **괴물3 (curtain stage, CAM 1C):** advances one stage at a time while you are not watching the cameras. After stage 3 it waits, and runs down the west corridor only at the moment you look at CAM 2A (2.8 s to lower the camera and close the left door). If the left door is closed when you look, it does not run and waits for the next time.
   If the left door is closed it knocks and takes power (more each time). If the door is open, the jumpscare plays.
 - **괴물4:** starts moving only after 괴물1 and 괴물2 have left the stage. It does not move while you are watching it on camera.
   Lights do not show it, so you need to check CAM 4B. If the right door is open while you are looking at a camera other than CAM 4B, it attacks. If you ignore it with the camera down, it bursts in after 1.5 × `patience`.
@@ -188,7 +188,7 @@ Sound effect files in use now (all in `임시-소리/`):
 | `door` | `SFX_door_open_and_closing.mp3` | Opening or closing a door |
 | `scream` | `SFX_the_jumpscare-loud.mp3` | Jumpscare. Keeps playing over the game over screen. A copy of the original made 3 dB louder |
 | `static` | `SFX_noise.mp3` | While the camera is up |
-| `atdoor_L` `atdoor_R` | `monster_at_door-left.wav` `-right.wav` | A monster arrives at the left or right door |
+| `atdoor_L` `atdoor_R` | `monster_at_door-left.wav` `-right.wav` | You light up a monster at the left or right door for the first time |
 
 - `start` skips the silence at the beginning of a file, so the sound starts the moment you press the button.
 - The game cannot position a sound file left or right (a `file://` limit), only the synthesized sounds. For a sound where direction is a clue, make a left and a right copy and register them as `<key>_L` and `<key>_R`. This also trims silence:

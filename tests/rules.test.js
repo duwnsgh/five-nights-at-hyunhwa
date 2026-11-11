@@ -93,17 +93,23 @@ test('괴물4 를 오른쪽 문으로 막으면 복도로 물러난다', () => {
 });
 
 // ----- 괴물3 -----
-test('괴물3: 문이 닫혀 있으면 전력을 깎고 돌아가며, 두드릴수록 더 많이 깎는다', () => {
+// 복도 카메라(CAM 2A)를 봐서 괴물3이 달리기 시작하게 함
+const raiseCam = (g, S) => { S.camUp = false; S.camAnim = 0; g.step(0.05); S.camUp = true; S.camAnim = 1; S.curCam = 'westHall'; g.step(0.05); };
+
+test('괴물3: 달려오는 중에 문을 닫으면 전력을 깎고 돌아가며, 두드릴수록 더 많이 깎는다', () => {
   const g = boot();
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3', 'm4');
   const m3 = S.monsters.m3;
-  g.Office.toggleDoor('left');
 
   const knock = () => {
-    m3.stage = 3; m3.runWait = 0;
+    S.doorL = false;
+    m3.stage = 3;
+    raiseCam(g, S);
+    assert.equal(m3.running, true, 'CAM 2A 를 보면 달리기 시작');
+    S.camUp = false; S.camAnim = 0; S.doorL = true;
     const before = S.power;
-    g.step(2.5);
+    g.step(3.5);
     return before - S.power;
   };
   const first = knock(), second = knock();
@@ -118,11 +124,56 @@ test('괴물3: 문이 열려 있으면 잡힌다. 사람이 반응할 시간은 
   const g = boot();
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3', 'm4');
-  S.monsters.m3.stage = 3; S.monsters.m3.runWait = 0;
-  g.step(2.0);
-  assert.equal(S.jumpscare, null, '달리기 시작 후 2초까지는 문을 닫을 수 있음');
+  S.monsters.m3.stage = 3;
+  raiseCam(g, S);
+  g.step(2.5);
+  assert.equal(S.jumpscare, null, '달리기 시작 후 2.5초까지는 문을 닫을 수 있음');
   g.step(0.5);
   assert.equal(S.jumpscare && S.jumpscare.who, 'm3');
+});
+
+test('괴물3: 커튼을 나와도 CAM 2A 를 보기 전에는 달려오지 않는다 (다른 카메라는 괜찮음)', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m3 = S.monsters.m3;
+  m3.stage = 3;
+  g.step(30);
+  S.camUp = true; S.camAnim = 1; S.curCam = 'cove';
+  g.step(5);
+  assert.equal(m3.running, false);
+  assert.equal(S.jumpscare, null);
+});
+
+test('괴물3: 문이 닫혀 있을 때 CAM 2A 를 보면 달리지 않고 다음 기회로 미룬다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m3 = S.monsters.m3;
+  m3.stage = 3;
+  S.doorL = true;
+  const power = S.power;
+  raiseCam(g, S);
+  g.step(4);
+  assert.equal(m3.running, false, '달리지 않음');
+  assert.equal(m3.stage, 3, '커튼 밖에서 계속 기다림');
+  assert.equal(S.knocks, 0, '문을 두드리지도 않음');
+  // 보고 있는 채로 문을 열어도 바로 오지 않고, 다음에 CAM 2A 를 볼 때 달려옴
+  S.doorL = false;
+  g.step(2);
+  assert.equal(m3.running, false);
+  raiseCam(g, S);
+  assert.equal(m3.running, true);
+});
+
+test('문 앞 괴물을 조명으로 처음 확인하면 한 번만 표시된다 (소리는 그때 재생)', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m1 = S.monsters.m1;
+  m1.room = 'leftDoor'; m1.seen = false;
+  g.Office.toggleLight('left');
+  assert.equal(m1.seen, true);
 });
 
 // ----- 전력 / 정전 -----
@@ -288,22 +339,20 @@ test('점프스케어 중에는 일시정지할 수 없다', () => {
 });
 
 // ----- 조작 편의 -----
-test('카메라: 방향키로 순환하고 숫자키로 해당 번호 카메라를 고른다', () => {
+test('카메라는 키보드로 옮겨 다닐 수 없다 (도면을 마우스로 눌러야 함)', () => {
   const g = boot();
   const S = g.startPlay(1);
   S.camUp = true; S.camAnim = 1;
+  const before = S.curCam;
   g.key('ArrowRight', 'ArrowRight');
-  assert.equal(S.curCam, 'hall');
   g.key('ArrowLeft', 'ArrowLeft');
-  assert.equal(S.curCam, 'stage');
   g.key('Digit4', '4');
-  assert.equal(S.curCam, 'eastHall', '4 → 4A');
-  g.key('Digit4', '4');
-  assert.equal(S.curCam, 'eastCorner', '다시 4 → 4B');
-  g.key('Digit1', '1');
-  assert.equal(S.curCam, 'stage', '1 → 1A');
-  g.key('Digit1', '1');
-  assert.equal(S.curCam, 'hall', '다시 1 → 1B');
+  g.key('Numpad2', '2');
+  assert.equal(S.curCam, before);
+  // 마우스로는 전환됨
+  const room = g.ROOMS.eastHall.map;
+  g.click(850 + room.x + room.w / 2, 362 + room.y + room.h / 2);
+  assert.equal(S.curCam, 'eastHall');
 });
 
 test('사무실 시선 방향키는 카메라를 보는 동안 사무실을 움직이지 않는다', () => {

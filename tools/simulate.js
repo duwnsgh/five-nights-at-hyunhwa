@@ -133,13 +133,18 @@ function* player(api, ctx) {
     // 전력이 넉넉하면 카메라도 확인
     if (ctx.power() > p.camMinPower) {
       api.camUp();
-      yield 0.3;
+      // 카메라를 보다가도 달려오는 소리가 들리면 바로 그만두고 대응 (괴물3은 카메라를 올리는 순간 달려옴)
+      const watch = function* (sec) {
+        for (let t = 0; t < sec; t += 0.1) { if (ctx.heardRun) return true; yield 0.1; }
+        return ctx.heardRun;
+      };
+      if (yield* watch(0.3)) { yield* reactToRun(); continue; }
       // 커튼 무대 → 동쪽 복도 끝 순서로 확인
       api.select('cove');
-      yield p.camSec * 0.5;
+      if (yield* watch(p.camSec * 0.5)) { yield* reactToRun(); continue; }
       const stage = api.coveStage();
       api.select('eastCorner');
-      yield p.camSec * 0.5;
+      if (yield* watch(p.camSec * 0.5)) { yield* reactToRun(); continue; }
       const m4Near = api.camSees('m4', 'eastCorner');
       api.camDown();
       yield 0.3;

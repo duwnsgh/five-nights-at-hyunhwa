@@ -67,7 +67,7 @@ All are in `data/config.js`:
 - `CONFIG.foxKnockBase`, `CONFIG.foxKnockStep`: power lost when 괴물3 knocks
 - `CONFIG.hourSeconds`: game length (blackout length scales with it)
 - `EXHIBITION_NIGHT` and `NIGHTS[n]`: `ai` (0–20), `hourBoost`, `patience`
-- `MONSTERS.<id>`: `interval`, `patienceMul`, `runDur`, `runDurWatched`, `runWait`
+- `MONSTERS.<id>`: `interval`, `patienceMul`, `runDur`
 
 ## Things to avoid
 
