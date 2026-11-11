@@ -509,19 +509,23 @@ const PH = (() => {
   //  사무실
   // =================================================================
   let officeCache = null;
-  // 불 꺼진 문 너머: 완전히 검은 구멍 대신 어렴풋한 복도와 먼 비상구 불빛
+  // 불 꺼진 문 너머: 거의 아무것도 보이지 않습니다.
+  // 사무실 불빛이 닿는 문턱 바닥만 희미하게 보이고, 그 너머는 어둠입니다.
   function darkCorridor(c, D) {
+    const lit = doorScene(D);
     c.save();
     c.translate(D.x, D.y);
     c.beginPath(); c.rect(0, 0, D.w, D.h); c.clip();
-    const R = Room({ x: D.w * 0.36, y: D.h * 0.3, w: D.w * 0.28, h: D.h * 0.3 }, D.w, D.h, 6);
-    shell(c, R, { ceil: '#07080a', wall: '#0c0e11', tileA: '#121417', tileB: '#08090b', stripe: '#170a0a', floorA: '#101114', floorB: '#07080a' }, { floorCols: 6, floorRows: 8, bandRows: 6 });
-    c.fillStyle = '#030303'; c.fillRect(R.bw.x + R.bw.w * 0.25, R.bw.y + R.bw.h * 0.15, R.bw.w * 0.5, R.bw.h * 0.85);
-    c.fillStyle = '#1d7a45'; c.fillRect(D.w / 2 - 11, R.bw.y + 6, 22, 7);
-    glowDot(c, D.w / 2, R.bw.y + 10, 50, '60,255,130', 0.3);
-    const g = c.createLinearGradient(0, D.h * 0.55, 0, D.h);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
-    c.fillStyle = g; c.fillRect(0, 0, D.w, D.h);
+    c.fillStyle = '#020203'; c.fillRect(0, 0, D.w, D.h);
+    // 눈이 어둠에 익으면 겨우 느껴질 정도의 윤곽
+    c.globalAlpha = 0.045; c.drawImage(lit, 0, 0, D.w, D.h);
+    // 문턱 바닥: 아래로 갈수록(사무실에 가까울수록) 조금 더 보임
+    const y0 = D.h * 0.8, n = 10, sy = lit.height / D.h;
+    for (let i = 0; i < n; i++) {
+      const y = y0 + (D.h - y0) * i / n, h = (D.h - y0) / n + 0.5;
+      c.globalAlpha = 0.02 + 0.2 * Math.pow((i + 1) / n, 2);
+      c.drawImage(lit, 0, y * sy, lit.width, h * sy, 0, y, D.w, h);
+    }
     c.restore();
   }
   function officeBase() {
@@ -762,31 +766,66 @@ const PH = (() => {
     for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(t) * 32, Math.sin(t) * 32); c.stroke(); }
     c.restore();
   }
-  // 불 켜진 문 밖 복도
+  // 불 켜진 문 밖.
+  // 문은 복도 옆면으로 나 있어서, 문 밖으로는 복도 맞은편 벽이 바로 보입니다.
+  // 복도는 좌우로 이어지지만 문 위의 등 하나가 문 앞만 비추므로 양옆은 어둠에 잠깁니다.
   const litCache = {};
-  function litDoor(c, D) {
+  function doorScene(D) {
     const key = D.x;
-    if (!litCache[key]) {
-      const { cv, c: x } = bakeCanvas(D.w, D.h), rnd = rng('lit' + key);
-      const R = Room({ x: D.w * 0.36, y: D.h * 0.3, w: D.w * 0.28, h: D.h * 0.3 }, D.w, D.h, 6);
-      shell(x, R, { ceil: '#2a2620', wall: '#4e4739', tileA: '#6a6350', tileB: '#2e2a22', stripe: '#7a2a22', floorA: '#6d6656', floorB: '#2f2b24' }, { floorCols: 6, floorRows: 8, bandRows: 6 });
-      x.fillStyle = '#0a0806'; x.fillRect(R.bw.x + R.bw.w * 0.25, R.bw.y + R.bw.h * 0.15, R.bw.w * 0.5, R.bw.h * 0.85);
-      x.fillStyle = '#1e8a4d'; x.fillRect(D.w / 2 - 11, R.bw.y + 5, 22, 7);
-      sidePoster(x, D.x < 800 ? R.right : R.left, 0.2, 0.55, 0.3, 0.55, '#3a5070', Assets.poster(D.x < 800 ? 1 : 2), D.x >= 800);
-      // 천장 등
-      for (const u of [0.2, 0.55, 0.8]) {
-        poly(x, quad(R.ceil, 0.4, 0.6, u, u + 0.05), '#f0e8cc');
-        const p = R.ceil(0.5, u + 0.025), f = R.floor(0.5, u + 0.025);
-        glowDot(x, p[0], p[1], 46 * p[2] + 16, '255,232,180', 0.7);
-        floorShine(x, f[0], f[1], 70 * f[2] + 16, 16 * f[2] + 4, '255,226,170', 0.3);
-      }
-      lightCone(x, D.w / 2, 0, 50, D.w * 1.05, D.h * 0.95, '255,230,175', 0.16);
-      lightPool(x, D.w, D.h, D.w / 2, D.h * 0.5, D.h * 0.85, 0.55);
-      glowDot(x, D.w / 2, R.bw.y + 9, 38, '60,255,130', 0.5);
-      grime(x, rnd, D.w, D.h, 15);
-      litCache[key] = cv;
+    if (litCache[key]) return litCache[key];
+    const W = D.w, H = D.h, { cv, c: x } = bakeCanvas(W, H), rnd = rng('lit' + key);
+    const isLeft = D.x < 800, floorY = H * 0.71, bandY = H * 0.45;
+    // 맞은편 벽
+    let g = x.createLinearGradient(0, 0, 0, floorY);
+    g.addColorStop(0, '#454033'); g.addColorStop(1, '#5a5444');
+    x.fillStyle = g; x.fillRect(0, 0, W, floorY);
+    speckle(x, rnd, 0, 0, W, bandY, 500, 0.08);
+    // 허리 아래 타일과 띠
+    const rows = 3, th = (floorY - bandY) / rows, tw = th * 1.05, off = isLeft ? -14 : -30;
+    for (let r = 0; r < rows; r++) for (let j = 0; j * tw + off < W; j++) {
+      x.fillStyle = (r + j) % 2 ? '#6a6350' : '#2e2a22';
+      x.fillRect(off + j * tw, bandY + r * th, tw + 0.5, th + 0.5);
+      x.fillStyle = `rgba(0,0,0,${((r * 73 + j * 151) % 11) / 11 * 0.18})`;
+      x.fillRect(off + j * tw, bandY + r * th, tw + 0.5, th + 0.5);
+      x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 1; x.strokeRect(off + j * tw, bandY + r * th, tw, th);
     }
-    c.drawImage(litCache[key], D.x, D.y, D.w, D.h);
+    x.fillStyle = '#7a2a22'; x.fillRect(0, bandY - H * 0.022, W, H * 0.022);
+    // 천장 가까이 지나가는 배관
+    x.fillStyle = '#2b2b2a'; x.fillRect(0, H * 0.035, W, 9);
+    x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, H * 0.035 + 1, W, 2);
+    x.fillStyle = '#1c1c1c'; x.fillRect(W * (isLeft ? 0.3 : 0.66), H * 0.035 - 3, 8, 15);
+    // 문틀에 반쯤 가려진 포스터
+    const pw = W * 0.46, ph = H * 0.25, px = isLeft ? W * 0.68 : W * 0.32 - pw;
+    photoPoster(x, px, H * 0.12, pw, ph, Assets.poster(isLeft ? 1 : 2), '#3a5070');
+    // 바닥: 소실점을 향해 모이는 타일
+    const vpY = H * 0.3, k = (floorY - vpY) / (H - vpY);
+    const floor = (w, u) => {
+      const xf = lerp(-W * 0.5, W * 1.5, w), s = lerp(1, k, u);
+      return [W / 2 + (xf - W / 2) * s, lerp(H, floorY, 1 - Math.pow(1 - u, 1.6)), s];
+    };
+    checker(x, floor, 8, 3, '#6d6656', '#2f2b24');
+    // 벽과 바닥이 만나는 곳의 그림자와 걸레받이
+    x.fillStyle = '#1b1814'; x.fillRect(0, floorY - 7, W, 7);
+    g = x.createLinearGradient(0, floorY - 40, 0, floorY + 26);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, floorY - 40, W, 66);
+    grime(x, rnd, W, H, 14);
+    // 문 위의 등 하나: 문 앞만 비추고 금방 어두워짐
+    lightCone(x, W / 2, -10, 40, W * 1.1, H * 0.9, '255,228,170', 0.2);
+    floorShine(x, W / 2, H * 0.86, W * 0.42, H * 0.07, '255,226,170', 0.22);
+    lightPool(x, W, H, W / 2, H * 0.34, H * 0.62, 0.93);
+    // 복도가 이어지는 쪽은 더 깊은 어둠
+    const far = isLeft ? 0 : W, near = isLeft ? W : 0;
+    g = x.createLinearGradient(far, 0, lerp(far, near, 0.55), 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.92)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    g = x.createLinearGradient(near, 0, lerp(near, far, 0.3), 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    return (litCache[key] = cv);
+  }
+  function litDoor(c, D) {
+    c.drawImage(doorScene(D), D.x, D.y, D.w, D.h);
   }
   // 문으로 새어 나오는 복도 불빛이 사무실 바닥과 문틀을 비춤
   function doorSpill(c, D, side, a) {
