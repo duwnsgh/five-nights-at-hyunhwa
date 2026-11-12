@@ -17,7 +17,7 @@ Fx.watch = () => {};   // 촬영 중에는 품질이 자동으로 내려가지 �
 Fx.setLevel(2);
 window.__play = (night = 1) => {
   Game.startNight(night); G.introT = 99; Game._update(1 / 60);
-  const S = G.S; G.timeScale = 0; G.paused = false; S.phoneOn = false;
+  const S = G.S; G.timeScale = 0; G.paused = false;
   for (const id in S.monsters) { const m = S.monsters[id]; m.ai = 0; if (id !== 'm3') m.room = 'none'; }
   G.mouse = { x: 640, y: 300 }; G.barInside = false;
   return S;
@@ -33,13 +33,14 @@ const camScene = (name, room, monsters) => [name, `__cam('${room}', ${JSON.strin
 
 const SCENES = [
   ['title', `G.screen = 'title'`],
+  ['help', `G.screen = 'help'`],
   ['intro', `__play(); G.screen = 'intro'; G.introT = 1.5`],
   ['office-center', `__play()`],
   ['office-left-empty', `const S = __play(); S.scrollX = 0; S.lightL = true`],
   ['office-left-m1', `const S = __play(); S.scrollX = 0; S.lightL = true; S.monsters.m1.room = 'leftDoor'`],
   ['office-right-m2', `const S = __play(); S.scrollX = 320; S.lightR = true; S.monsters.m2.room = 'rightDoor'`],
   ['office-door-closed', `const S = __play(); S.scrollX = 0; S.doorL = true; S.doorAnimL = 1`],
-  ['office-phone-hud', `const S = __play(); S.phoneOn = true; S.phoneT = 2; S.power = 18; S.usage = 3; UI.toast('문을 두드렸다!  전력 -6%', '#ff8a6a')`],
+  ['office-low-power-hud', `const S = __play(); S.power = 18; S.usage = 3; UI.toast('문을 두드렸다!  전력 -6%', '#ff8a6a')`],
   ['office-eyes-warning', `const S = __play(); S.scrollX = 0; const m = S.monsters.m1; m.room = 'leftDoor'; m.warned = true; m.doorT = S.patience - 1`],
   ['office-lit-m1-closing-in', `const S = __play(); S.scrollX = 0; S.lightL = true; const m = S.monsters.m1; m.room = 'leftDoor'; m.doorT = S.patience - 1`],
   ['office-tablet-rising', `const S = __play(); S.camUp = true; S.camAnim = 0.55`],

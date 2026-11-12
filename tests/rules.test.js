@@ -403,25 +403,76 @@ test('망가진 저장 파일이 있어도 게임이 켜진다', () => {
 });
 
 // ----- 표시 -----
-test('시계 표시: 게임 시간이 AM 시각으로 바뀐다', () => {
+test('시계 표시: 분 없이 시만 보이고, 4시와 5시가 조금 더 길게 머문다', () => {
   const g = boot();
-  const hs = g.CONFIG.hourSeconds;
-  assert.equal(g.UI.clockText(0), '12:00 AM');
-  assert.equal(g.UI.clockText(hs * 3.5), '3:30 AM');
-  assert.equal(g.UI.clockText(hs * 6), '6:00 AM');
+  const total = g.CONFIG.hourSeconds * 6;
+  assert.equal(g.UI.clockText(0), '12 AM');
+  assert.equal(g.UI.clockText(total), '6 AM');
+  // 각 시각이 머무는 시간 재기
+  const len = [0, 0, 0, 0, 0, 0];
+  for (let t = 0; t < total; t += 0.01) len[g.UI.hourOf(t)] += 0.01;
+  const sum = len.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - total) < 0.1, '전체 길이는 그대로');
+  assert.ok(len[4] > len[3] * 1.15 && len[5] > len[3] * 1.15, `4시·5시가 더 김: ${len.map(v => v.toFixed(1))}`);
+  assert.ok(Math.abs(len[0] - len[3]) < 0.1, '12시~3시는 같은 길이');
 });
 
-test('전화 대사의 {m4} 는 설정한 괴물 이름으로 표시된다', () => {
-  const g = boot({ beforeInit: d => { d.CONFIG.exhibition = false; d.MONSTERS.m4.name = '테스트이름'; } });
-  const S = g.startPlay(3);
-  const lines = g.PHONE[3];
-  const idx = lines.findIndex(l => l.includes('{m4}'));
-  assert.ok(idx >= 0, '테스트 전제: 3일차 대사에 {m4} 가 있음');
-  S.phoneOn = true;
-  S.phoneT = 1 + idx * g.CONFIG.phoneLineSec + 0.1;
-  const shown = g.UI.phoneLine();
-  assert.ok(shown.includes('테스트이름'), shown);
-  assert.ok(!shown.includes('{'), shown);
+test('시계가 바뀔 때 소리와 반짝임이 보이는 시각에 맞춰 나오고, 6시는 여전히 hourSeconds × 6 에 온다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  for (const id in S.monsters) S.monsters[id].ai = 0;
+  const flashes = [];
+  let last = 0;
+  while (g.G.screen === 'play' && S.time < 999) {
+    g.step(0.1);
+    for (const id in S.monsters) S.monsters[id].ai = 0;
+    S.power = 100;
+    if (S.hourFlash > 0.95 && S.time - last > 1) { flashes.push(S.time); last = S.time; }
+  }
+  assert.equal(g.G.screen, 'win');
+  assert.ok(Math.abs(S.time - g.CONFIG.hourSeconds * 6) < 0.2, `6시 도착 ${S.time}`);
+  assert.equal(flashes.length, 5, `1시~5시에 한 번씩: ${flashes.map(v => v.toFixed(1))}`);
+  for (const t of flashes) assert.equal(g.UI.hourOf(t), g.UI.hourOf(t + 0.5), '바뀐 직후의 시각과 일치');
+});
+
+test('게임 중에는 전화 안내, 힌트, 공략 같은 설명 글자가 나오지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  assert.equal(S.phoneOn, undefined, '전화 안내 없음');
+  assert.equal(g.UI.drawPhone, undefined);
+  assert.equal(g.UI.drawHints, undefined);
+  const texts = [];
+  const real = g.G.ctx.fillText;
+  g.G.ctx.fillText = function (t) { texts.push(String(t)); return real && real.apply(this, arguments); };
+  g.Game._render();
+  g.Game.jumpscare('m1'); g.step(4);
+  assert.equal(g.G.screen, 'dead');
+  g.Game._render();
+  const all = texts.join('|');
+  assert.ok(!all.includes('다음에는'), '게임 오버 화면에 공략 문구 없음');
+  assert.ok(!all.includes(g.MONSTERS.m1.tip.slice(0, 8)), '괴물 설명은 게임 방법 메뉴에만');
+});
+
+test('타이틀의 게임 방법 메뉴에서 조작, 규칙, 괴물 설명을 볼 수 있다', () => {
+  const g = boot();
+  const b = { x: 100, y: 352 + 60, w: 440, h: 48 };       // 두 번째 버튼
+  g.G.screen = 'title';
+  g.click(b.x + 20, b.y + 20);
+  assert.equal(g.G.screen, 'help');
+  const texts = [];
+  const real = g.G.ctx.fillText;
+  g.G.ctx.fillText = function (t) { texts.push(String(t)); return real && real.apply(this, arguments); };
+  g.Game._render();
+  const all = texts.join('|');
+  assert.ok(all.includes('게임 방법'));
+  for (const [k] of g.CONFIG.help.controls) assert.ok(all.includes(k), '조작: ' + k);
+  for (const id of Object.keys(g.MONSTERS)) assert.ok(all.includes(g.MONSTERS[id].name), '괴물: ' + id);
+  // Esc 로 타이틀로, 게임 시작 버튼으로 바로 시작
+  g.key('Escape', 'Escape');
+  assert.equal(g.G.screen, 'title');
+  g.click(b.x + 20, b.y + 20);
+  g.click(1020 + 20, 644 + 20);
+  assert.equal(g.G.screen, 'intro');
 });
 
 test('이미지가 응답하지 않아도 5초 뒤에는 타이틀로 넘어간다', () => {

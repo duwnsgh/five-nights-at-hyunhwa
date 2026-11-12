@@ -87,6 +87,28 @@ const Office = (() => {
       T(c, `${isDoor ? '문' : '조명'} [${b.key}]`, cx, b.y + b.h + 13, { size: 12, bold: true, align: 'center', color: off ? '#333' : '#b7b3a8' });
     }
   }
+  // 켜진 버튼 램프의 빛 (어둠 위에 그려 어두운 문 옆에서도 또렷하게)
+  function drawButtonGlow(c) {
+    const S = G.S;
+    if (S.powerOut) return;
+    for (const k in BTN) {
+      const b = BTN[k], isDoor = b.kind === 'door';
+      const on = isDoor ? (b.side === 'left' ? S.doorL : S.doorR) : (b.side === 'left' ? S.lightL : S.lightR);
+      if (!on) continue;
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2, col = isDoor ? '255,70,56' : '255,243,214';
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const g = c.createRadialGradient(cx, cy, 2, cx, cy, 46);
+      g.addColorStop(0, `rgba(${col},0.75)`); g.addColorStop(0.4, `rgba(${col},0.3)`); g.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = g; c.fillRect(cx - 46, cy - 46, 92, 92);
+      if (isDoor) {
+        // 닫힌 문은 이 붉은 빛을 받아 어둠 속에서도 닫힌 것이 보입니다
+        const dx = b.side === 'left' ? 1 : -1, w = c.createRadialGradient(cx + dx * 60, cy, 10, cx + dx * 60, cy, 250);
+        w.addColorStop(0, 'rgba(255,60,44,0.2)'); w.addColorStop(1, 'rgba(255,60,44,0)');
+        c.fillStyle = w; c.fillRect(cx + dx * 60 - 250, cy - 250, 500, 500);
+      }
+      c.restore();
+    }
+  }
   // 문 앞 괴물이 얼마나 기다렸는지 (0~1). 오래 기다릴수록 문으로 다가옵니다.
   function waitRatio(m) {
     const S = G.S;
@@ -97,38 +119,53 @@ const Office = (() => {
     c.save(); c.translate(-sx, 0);
     c.drawImage(Assets.get('office/office') || PH.officeBase(), 0, 0, CONFIG.officeWidth, 720);
     PH.officeLive(c, S);
-    for (const side of ['left', 'right']) {
-      const D = DOOR[side];
+    const doors = ['left', 'right'].map(side => {
       const on = side === 'left' ? S.lightL : S.lightR;
-      const anim = side === 'left' ? S.doorAnimL : S.doorAnimR;
       const m = atDoor(side);
-      const ratio = m ? waitRatio(m) : 0;
+      // 문 앞에 누가 있으면 조명이 불안하게 깜빡입니다
       const flick = m && !Save.data.reduceFlash && (Math.floor(G.t * 18) % 5 === 0);
-      if (on && !flick) {
-        const li = Assets.get('office/light_' + side);
-        if (li) c.drawImage(li, 0, 0, CONFIG.officeWidth, 720); else PH.litDoor(c, D);
-        if (m) {
-          const mi = Assets.get(`office/${m.id}_${side}`);
-          if (mi) c.drawImage(mi, 0, 0, CONFIG.officeWidth, 720); else PH.monsterAtDoor(c, m.id, D, ratio, true);
-        }
-        PH.doorSpill(c, D, side, 1 - anim);
-      } else if (m && m.warned && !S.powerOut) {
-        // 들이닥치기 직전: 불을 안 켜도 어둠 속에 눈이 보입니다 (숨소리와 같은 경고)
-        PH.monsterAtDoor(c, m.id, D, ratio, false);
-      }
-      if (anim > 0) {
-        const di = Assets.get('office/door_' + side), off = -(1 - anim) * D.h;
-        c.save(); c.beginPath(); c.rect(D.x, D.y, D.w, D.h); c.clip();
-        if (di) c.drawImage(di, 0, off, CONFIG.officeWidth, 720); else PH.shutter(c, D, off, on && !flick);
-        c.restore();
-      }
+      return { side, D: DOOR[side], m, ratio: m ? waitRatio(m) : 0, lit: on && !flick && !S.powerOut,
+        anim: side === 'left' ? S.doorAnimL : S.doorAnimR };
+    });
+    // ① 닫히는 문
+    for (const { side, D, anim } of doors) {
+      if (anim <= 0) continue;
+      const di = Assets.get('office/door_' + side), off = -(1 - anim) * D.h;
+      c.save(); c.beginPath(); c.rect(D.x, D.y, D.w, D.h); c.clip();
+      if (di) c.drawImage(di, 0, off, CONFIG.officeWidth, 720); else PH.shutter(c, D, off, false);
+      c.restore();
     }
     PH.fan(c, 900, 420, fanA, !S.powerOut);
     drawButtons(c);
+    // ② 어둠: 전등과 모니터가 비추는 곳만 남습니다. 문 밖 조명을 켜면 그 빛이 문 둘레로 새어 듭니다.
+    PH.officeDark(c, S, { left: doors[0].lit ? 1 - doors[0].anim : 0, right: doors[1].lit ? 1 - doors[1].anim : 0 });
+    // ③ 스스로 빛나는 것은 어둠 위에 그립니다: 불 켜진 문 밖, 그 앞의 괴물, 어둠 속의 눈, 버튼 램프
+    for (const { side, D, m, ratio, lit, anim } of doors) {
+      const open = D.h * (1 - anim);       // 문이 내려오면 아래쪽 열린 부분만 보임
+      const eyes = !lit && m && m.warned && !S.powerOut;   // 들이닥치기 직전: 불을 안 켜도 눈이 보입니다 (숨소리와 같은 경고)
+      if (open > 0.5 && (lit || eyes)) {
+        c.save(); c.beginPath(); c.rect(D.x, D.y + D.h - open, D.w, open); c.clip();
+        if (lit) {
+          const li = Assets.get('office/light_' + side);
+          if (li) c.drawImage(li, 0, 0, CONFIG.officeWidth, 720); else PH.litDoor(c, D);
+          if (m) {
+            const mi = Assets.get(`office/${m.id}_${side}`);
+            if (mi) c.drawImage(mi, 0, 0, CONFIG.officeWidth, 720); else PH.monsterAtDoor(c, m.id, D, ratio, true);
+          }
+        } else PH.monsterAtDoor(c, m.id, D, ratio, false);
+        c.restore();
+      }
+      if (lit) {
+        PH.doorSpill(c, D, side, 1 - anim);
+        // 닫힌 문 아래 틈으로 새는 불빛
+        if (anim >= 1) { c.fillStyle = 'rgba(255,226,170,0.75)'; c.fillRect(D.x, D.y + D.h - 2, D.w, 2); }
+      }
+    }
+    drawButtonGlow(c);
     c.restore();
     if (!S.powerOut) Fx.bloom(c, G.canvas, 0.22);
     Fx.vignette(c, 0.72);
-    if (!S.powerOut) PH.ambience(c, G.dt || 0.016, 0.6);
+    if (!S.powerOut) PH.ambience(c, G.dt || 0.016, 0.6, [800 - sx, 400, 430]);
     Fx.mood(c);
 
     // 전력이 떨어질수록 사무실이 어두워짐
@@ -230,6 +267,7 @@ const Camera = (() => {
       }
     }
     f.restore();
+    PH.roomFlicker(f, room);
   }
   // 신호가 끊긴 화면
   function drawNoSignal(f) {
@@ -308,7 +346,7 @@ const Camera = (() => {
     else if (R.audioOnly) drawAudioOnly(f);
     else {
       drawFeed(f, room);
-      PH.ambience(f, G.dt || 0.016, 1);
+      PH.ambience(f, G.dt || 0.016, 1, PH.roomSpot(room));
       Fx.gradeCctv(f);
       Fx.bloom(f, Fx.feedCanvas(), 0.28);
       Fx.vignette(f, 0.62);

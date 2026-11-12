@@ -33,8 +33,6 @@ test('밤 시작 → 사무실 (문, 조명, 괴물, 안내, 신호, 토스트)'
   drawsCleanly(g, 'intro');
   const S = g.startPlay(1);
   drawsCleanly(g, 'office');
-  S.phoneT = 2;
-  drawsCleanly(g, 'phone');
   S.lightL = true; S.monsters.m1.room = 'leftDoor';
   S.lightR = true; S.monsters.m2.room = 'rightDoor';
   S.doorL = true; S.doorAnimL = 0.5;
@@ -99,9 +97,8 @@ test('마우스 커서 판정이 모든 화면에서 오류 없이 동작한다'
   const g = boot();
   const check = () => assert.doesNotThrow(() => g.UI.wantsPointer());
   check();
-  for (const screen of ['title', 'custom', 'intro', 'dead', 'win']) { g.G.screen = screen; g.G.S = g.G.S || null; if (screen !== 'intro') check(); }
+  for (const screen of ['title', 'help', 'custom', 'intro', 'dead', 'win']) { g.G.screen = screen; g.G.S = g.G.S || null; if (screen !== 'intro') check(); }
   const S = g.startPlay(1);
-  S.phoneOn = true; S.phoneT = 2;
   check();
   S.camUp = true; S.camAnim = 1;
   check();
@@ -214,4 +211,74 @@ test('품질이 내려가면 캔버스 해상도도 함께 내려간다', () => 
   g.Fx.setLevel(0);
   assert.equal(g.G.scale, 1);
   assert.equal(g.canvas.width, 1280);
+});
+
+// ----- 조명: 빛이 닿는 곳만 보인다 -----
+test('복도는 켜진 등 아래만 밝고, 복도 끝과 카메라 앞은 어둠에 잠긴다', () => {
+  const g = boot();
+  const L = (room, x, y, z) => g.PH.roomLight(room, x, y, z);
+  assert.ok(L('westHall', 0.5, 1, 0.2) > 0.6, '등 바로 아래 바닥');
+  assert.ok(L('westHall', 0.5, 1, 0.9) < 0.02, '복도 끝 바닥');
+  assert.ok(L('westHall', 0.5, 0.5, 1) < 0.02, '복도 끝 벽');
+  assert.ok(L('westHall', 0.5, 1, 0) < 0.1, '카메라 바로 앞');
+  assert.ok(L('hall', 0.5, 0.9, 0.5) > 0.6, '식당: 가운데 식탁');
+  assert.ok(L('hall', 0.05, 0.5, 0.05) < 0.05, '식당: 앞쪽 구석');
+  assert.ok(L('stage', 0.5, 1, 0.1) < 0.05, '무대: 객석');
+});
+
+test('모든 방에 빛이 닿는 곳과 닿지 않는 곳이 함께 있다', () => {
+  const g = boot();
+  for (const room of Object.keys(g.ROOMS)) {
+    if (g.ROOMS[room].audioOnly) continue;
+    let lit = 0, dark = 0, n = 0;
+    for (let x = 0.05; x < 1; x += 0.1) for (let z = 0.05; z < 1; z += 0.1) for (const y of [0, 0.5, 1]) {
+      const v = g.PH.roomLight(room, x, y, z); n++;
+      if (v > 0.5) lit++; else if (v < 0.08) dark++;
+    }
+    assert.ok(lit / n >= 0.05, `${room}: 밝은 곳 ${(lit / n * 100).toFixed(0)}% (너무 적으면 그냥 안 보이는 화면)`);
+    assert.ok(dark / n >= 0.3, `${room}: 어두운 곳 ${(dark / n * 100).toFixed(0)}% (너무 적으면 빛이 다 닿는 화면)`);
+  }
+});
+
+test('괴물이 서는 자리는 방 안이고 도면에 가려지지 않는다', () => {
+  const g = boot();
+  for (const id of Object.keys(g.MONSTERS)) for (const room of g.MONSTERS[id].camRooms || []) {
+    if (g.ROOMS[room].audioOnly) continue;
+    const sp = g.PH.camSpot(id, room);
+    assert.ok(sp.rx > 0.03 && sp.rx < 0.97, `${id}@${room}: 벽 속에 서 있음 (좌우 ${sp.rx.toFixed(2)})`);
+    assert.ok(sp.x > 150 && sp.x < 830, `${id}@${room}: 화면 x ${sp.x.toFixed(0)} (오른쪽 아래는 도면이 가림)`);
+    assert.ok(sp.s > 0.2 && sp.s < 1.6, `${id}@${room}: 크기 ${sp.s.toFixed(2)}`);
+  }
+});
+
+test('문 밖 조명은 문 앞만 비춘다: 복도 안쪽은 보이지 않는다', () => {
+  const g = boot();
+  for (const side of ['left', 'right']) {
+    const D = g.CONFIG.doors[side], wall = side === 'left' ? 0 : 1;   // 문에서 보이는 쪽 벽
+    assert.ok(g.PH.doorLightAt(D, wall, 0.5, 0.1) > 0.5, `${side}: 문 바로 앞 벽`);
+    assert.ok(g.PH.doorLightAt(D, wall, 0.5, 0.4) < 0.03, `${side}: 복도 안쪽 벽`);
+    assert.ok(g.PH.doorLightAt(D, 0.5, 1, 0.6) < 0.01, `${side}: 복도 안쪽 바닥`);
+  }
+});
+
+test('문 앞 괴물은 기다릴수록 가까이 오고 더 환하게 드러난다', () => {
+  const g = boot();
+  for (const side of ['left', 'right']) {
+    const D = g.CONFIG.doors[side];
+    const a = g.PH.doorSpot(D, 0), b = g.PH.doorSpot(D, 0.5), c = g.PH.doorSpot(D, 1);
+    assert.ok(a.s < b.s && b.s < c.s, '점점 커짐');
+    assert.ok(a.x > D.x && a.x < D.x + D.w && c.x > D.x && c.x < D.x + D.w, '문 안에 보임');
+    const l0 = g.PH.doorLight(D, 0), l1 = g.PH.doorLight(D, 1);
+    assert.ok(l0 > 0.25 && l0 < 0.7, `처음에는 빛의 가장자리에 서 있음 (${l0.toFixed(2)})`);
+    assert.ok(l1 > 0.9, `다 다가오면 환하게 드러남 (${l1.toFixed(2)})`);
+  }
+});
+
+test('darkness 를 0 으로 두면 어둠 판 없이 전부 보인다', () => {
+  const g = boot({ beforeInit: d => { d.CONFIG.graphics.darkness = 0; } });
+  assert.equal(g.PH.shadowDepth(), 0);
+  const S = g.startPlay(1);
+  assert.doesNotThrow(() => g.Game._render());
+  S.camUp = true; S.camAnim = 1; S.curCam = 'hall'; S.monsters.m1.room = 'hall';
+  assert.doesNotThrow(() => g.Game._render());
 });

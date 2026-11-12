@@ -11,5 +11,8 @@ Third-party skills are unmodified copies, pinned to the commit below. To update 
 | `generate-image` | [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/797337f33f73e35d08d82f840e21c4b8c4932d88/skills/generate-image) | `797337f33f` | MIT | OpenAI or Gemini API key. Set the key yourself as an environment variable, not in chat |
 | `balance-tuning` | Written for this project | - | - | Node.js |
 | `visual-review` | Written for this project | - | - | Node.js and Edge or Chrome |
+| `scene-lighting` | Written for this project | - | - | Node.js |
 
 Not installed on purpose: GLSL and WebGL shader skills. On `file://`, uploading the game canvas or any image to WebGL throws `SecurityError`, so they cannot work in this game.
+
+Looked at for lighting and not installed, because they are written for 3D engines (lightmaps, light probes, Godot or Blender nodes) and would give wrong advice for a Canvas 2D game: `lighting-design` (omer-metin/skills-for-antigravity), `godot-genre-horror` and `godot-3d-lighting` (thedivergentai/gd-agentic-skills), `threejs-materials-lighting` and `game-feel` (gamedev-skills/awesome-gamedev-agent-skills), `game-art` (sickn33/antigravity-awesome-skills). The useful principles from them (every light needs a purpose, contrast needs darkness, bake what does not change) are written into `scene-lighting` for this game instead.

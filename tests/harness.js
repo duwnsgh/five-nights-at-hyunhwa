@@ -141,11 +141,11 @@ function boot(o = {}) {
 
   loadScripts().forEach((script, i) => {
     script.runInContext(ctx);
-    if (i === 0 && o.beforeInit) o.beforeInit(vm.runInContext('({CONFIG, MONSTERS, NIGHTS, EXHIBITION_NIGHT, PHONE})', ctx));
+    if (i === 0 && o.beforeInit) o.beforeInit(vm.runInContext('({CONFIG, MONSTERS, NIGHTS, EXHIBITION_NIGHT})', ctx));
   });
 
   // const 로 선언된 전역은 컨텍스트 프로퍼티로 안 보여서 스크립트로 꺼냅니다
-  const api = vm.runInContext('({ G, Game, AI, Power, Office, Camera, Sfx, UI, Save, PH, Fx, CONFIG, MONSTERS, NIGHTS, ROOMS, PHONE })', ctx);
+  const api = vm.runInContext('({ G, Game, AI, Power, Office, Camera, Sfx, UI, Save, PH, Fx, CONFIG, MONSTERS, NIGHTS, ROOMS })', ctx);
 
   const fire = (table, kind, ev) => (table[kind] || []).forEach(f => f(ev));
   return {

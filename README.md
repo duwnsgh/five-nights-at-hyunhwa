@@ -1,203 +1,242 @@
 # Five Nights at 현화
 
-A 2D survival-horror game where you hold out until 6AM in an office with doors, lights, CCTV and limited power.
-It is plain HTML5 Canvas and JavaScript, with no build step.
+문, 조명, CCTV, 한정된 전력으로 사무실에서 오전 6시까지 버티는 2D 생존 호러 게임입니다.
+HTML5 Canvas와 JavaScript만으로 만들었고, 설치나 빌드 없이 실행됩니다.
 
-## How to run
-- **Simplest:** double-click `index.html` (Chrome or Edge recommended).
-- **Development server:** `npm start` (or `powershell -ExecutionPolicy Bypass -File tools/serve.ps1`), then open http://localhost:8123
+## 실행
+- **가장 쉬운 방법:** `index.html`을 더블클릭합니다. Chrome이나 Edge를 권장합니다. Safari는 지원하지 않습니다.
+- **개발 서버:** `npm start`를 실행한 뒤 http://localhost:8123 을 엽니다.
 
-## Exhibition mode (currently on)
-- In `data/config.js`, `exhibition: true` makes the game play **only one night, on repeat**. Clear or game over returns to the title, and clicking anywhere starts again.
-- One game takes about **3 minutes** (`hourSeconds: 30`, so 30 s per in-game hour). Raising this number makes games longer.
-- Difficulty is set in `EXHIBITION_NIGHT` in `data/config.js` (starting AI levels, `hourBoost` increases each hour, and `patience`).
-- Set `exhibition: false` to switch back to normal mode: nights 1–6 plus custom night (`NIGHTS` in the same file).
+## 전시 모드 (현재 켜져 있음)
+`data/config.js`의 `exhibition: true`가 전시 모드입니다. 밤 하나만 반복하고, 성공하든 잡히든 타이틀로 돌아옵니다.
 
-### Running an exhibition
-- Press **F** for full screen.
-- The title screen shows how many games were played, how many survived and the best time. These are saved in the browser.
-- After a game over, a click retries straight away. If nobody touches it for 10 s, it returns to the title for the next visitor.
-- The debug panel is locked in exhibition mode so visitors cannot open it by accident. To use it, open the game with `?debug` on the end of the address (for example `http://localhost:8123/?debug`). On the title screen in debug mode, **R** resets the visitor stats.
-- The title screen warns about loud sounds and flashing. **L** turns on reduced flashing (no white flash, no light flicker, less shaking).
-- Footsteps also show as a red glow on that side of the screen, so the game stays playable in a noisy hall. Turn it off with `visualCues: false`.
+- **한 판 길이:** 약 3분입니다. `hourSeconds: 30`이 게임 속 1시간의 평균 길이(초)이고, 늘리면 판이 길어집니다.
+- **시계:** 화면에는 `3 AM`처럼 시만 나오고, 남은 시간을 알려 주는 막대나 분은 없습니다. 각 시각이 머무는 길이는 `hourLength`의 비율을 따릅니다. 지금은 4시와 5시가 다른 시각보다 25% 길게 머물고, 전체 길이는 그대로입니다. 괴물이 빨라지는 시점은 이 값과 상관없이 `hourSeconds`마다입니다.
+- **난이도:** `EXHIBITION_NIGHT`에서 정합니다. 시작 AI 레벨(`ai`), 시간마다 올라가는 양(`hourBoost`), 문 앞에서 기다려 주는 시간(`patience`)이 있습니다.
+- **일반 모드:** `exhibition: false`로 바꾸면 1~6번째 밤과 커스텀 나이트가 열립니다. 설정은 같은 파일의 `NIGHTS`입니다.
 
-## Controls
-| Input | Action |
+### 전시할 때
+- **F**를 누르면 전체 화면이 됩니다.
+- 타이틀에는 도전 횟수, 생존 횟수, 최고 기록이 나옵니다. 브라우저에 저장됩니다.
+- 타이틀에서는 아무 곳이나 눌러도 시작합니다. 게임 오버 화면에서 10초 동안 아무도 누르지 않으면 타이틀로 돌아갑니다.
+- 타이틀에 큰 소리와 깜빡임 경고가 나옵니다. 타이틀에서 **L**을 누르면 깜빡임이 줄어듭니다.
+- 누가 다가오면 그쪽 화면 가장자리가 붉게 번쩍입니다. 시끄러운 전시장에서 소리를 못 들어도 알 수 있게 하려는 것입니다. `visualCues: false`로 끌 수 있습니다.
+- 디버그 패널은 전시 모드에서 잠겨 있습니다. 주소 끝에 `?debug`를 붙여 열면 쓸 수 있고, 그 상태의 타이틀에서 **R**을 누르면 도전 기록이 지워집니다.
+
+## 게임 방법 메뉴
+게임 중에는 전화 안내나 공략 같은 설명 글자가 나오지 않습니다. 조작, 규칙, 괴물별 대처법은 타이틀의 **게임 방법** 메뉴에 모여 있습니다.
+
+메뉴의 내용은 `data/config.js`에서 고칩니다.
+
+| 항목 | 위치 |
 |---|---|
-| Move the mouse to the screen edges / ← → | Look left and right in the office |
-| Hover over the "카메라" bar at the bottom / Space | Raise or lower the CCTV |
-| Click the map (while the camera is up) | Switch camera. Cameras cannot be switched with the keyboard |
-| Click the red button / A, D | Left / right door |
-| Click the white button / Q, E | Left / right light |
-| Enter or Space | Start, retry, or continue on the title, game over and clear screens |
-| Esc | Pause (the pause menu has "back to title") |
-| M | Sound on / off |
-| F | Full screen |
-| L (title screen) | Reduced flashing on / off |
-| \` (backtick) | Debug panel (monster positions; `[` `]` change time speed, `P` drains the power) |
+| 목표, 조작, 기억할 것 | `help`의 `goal`, `controls`, `rules` |
+| 괴물별 설명 | `MONSTERS`의 각 `tip` |
+| 타이틀의 경고 문구 | `caution` |
 
-Letter keys work the same whether the keyboard is in Korean or English input mode. The game also pauses by itself when you switch to another window or tab, and it works on touch screens.
+## 조작
+| 입력 | 동작 |
+|---|---|
+| 마우스를 화면 좌우 끝으로 / ← → | 사무실 둘러보기 |
+| 아래쪽 "카메라" 바에 마우스 올리기 / Space | CCTV 올리기, 내리기 |
+| 도면 클릭 (카메라를 올린 상태) | 카메라 전환. 키보드로는 전환할 수 없습니다 |
+| 빨간 버튼 클릭 / A, D | 왼쪽 / 오른쪽 문 |
+| 흰 버튼 클릭 / Q, E | 왼쪽 / 오른쪽 조명 |
+| Enter 또는 Space | 타이틀, 게임 오버, 6시 화면에서 시작·다시 도전·계속 |
+| Esc | 일시정지 (타이틀로 돌아가기 포함) |
+| M | 소리 켜기 / 끄기 |
+| F | 전체 화면 |
+| L (타이틀) | 깜빡임 줄이기 |
+| \` (백틱) | 디버그 패널. `[` `]`로 시간 배속, `P`로 전력 0 |
 
-## Game rules (Night 1 to 6, plus Custom Night)
-- **Power:** usage = 1 + left door + right door + light + camera. It drains every second. Below 20% an alarm sounds and the lights flicker more. At 0 you get the blackout sequence (about 20 s, 30 s at most). If 6AM arrives first, you survive.
-- **괴물1 (left) and 괴물2 (right):** walk along the corridors to the doors. If the door is closed when they reach it, they go back to the hall.
-  If the door is open while you are looking at the camera, they sneak into the office. When you lower the camera, the jumpscare plays.
-  If the door stays open while the camera is down, they burst in after `patience` seconds (8 s in exhibition mode). They creep closer the longer they wait. For the last 3 s you hear breathing and can see their eyes in the dark doorway, even with the light off.
-- **괴물3 (curtain stage, CAM 1C):** advances one stage at a time while you are not watching the cameras. After stage 3 it waits, and runs down the west corridor only at the moment you look at CAM 2A (2.8 s to lower the camera and close the left door). If the left door is closed when you look, it does not run and waits for the next time.
-  If the left door is closed it knocks and takes power (more each time). If the door is open, the jumpscare plays.
-- **괴물4:** starts moving only after 괴물1 and 괴물2 have left the stage. It does not move while you are watching it on camera.
-  Lights do not show it, so you need to check CAM 4B. If the right door is open while you are looking at a camera other than CAM 4B, it attacks. If you ignore it with the camera down, it bursts in after 1.5 × `patience`.
-  In a blackout it appears at the left door with music-box music.
-- **Sound tells you where they are:** sounds on the left or right come from that speaker, so headphones or stereo speakers help.
+한글 입력 상태에서도 키가 그대로 동작합니다. 다른 창으로 넘어가면 자동으로 일시정지되고, 터치 화면에서도 됩니다.
 
-## Folder layout
+## 게임 규칙
+- **전력:** 사용량은 1 + 닫은 문 + 켠 조명 + 카메라입니다. 20% 아래로 내려가면 경보가 울리고, 0%가 되면 정전 연출(약 20초, 길어도 30초)이 시작됩니다. 그 전에 6시가 되면 생존입니다.
+- **괴물1(왼쪽), 괴물2(오른쪽):** 복도를 따라 문 앞까지 옵니다.
+  - 문이 닫혀 있으면 식당으로 돌아갑니다.
+  - 문이 열린 채 카메라를 보고 있으면 사무실로 몰래 들어오고, 카메라를 내리는 순간 잡힙니다.
+  - 문이 열린 채 카메라를 내리고 있으면 `patience`초(전시 모드 8초) 뒤에 들이닥칩니다. 조명을 켜 보면 처음에는 복도 안쪽에 서 있다가 기다릴수록 문으로 다가옵니다. 마지막 3초에는 불을 꺼도 어둠 속에 눈이 보입니다.
+- **괴물3(커튼 무대, CAM 1C):** 카메라를 안 보는 동안 한 단계씩 커튼 밖으로 나옵니다.
+  - 완전히 나온 뒤에는 기다리다가, 서쪽 복도(CAM 2A)를 보는 순간에만 달려옵니다. 2.8초 안에 카메라를 내리고 왼쪽 문을 닫아야 합니다.
+  - 2A를 볼 때 왼쪽 문이 닫혀 있으면 달리지 않고, 다음에 2A를 볼 때로 미룹니다.
+  - 달려오는 도중에 문을 닫으면 문을 두드리고 전력을 깎습니다. 두드릴 때마다 더 많이 깎습니다.
+- **괴물4:** 괴물1과 괴물2가 무대를 떠난 뒤에 움직입니다. 카메라로 보고 있는 동안에는 움직이지 않습니다.
+  - 조명으로는 보이지 않아서 동쪽 복도 끝(CAM 4B)을 확인해야 합니다.
+  - 오른쪽 문이 열린 채 4B가 아닌 카메라를 보고 있으면 사무실로 들어옵니다. 카메라를 내린 채 내버려 두면 `patience`의 1.5배 뒤에 들이닥칩니다.
+  - 정전이 되면 오르골 소리와 함께 왼쪽 문에 나타납니다.
+
+## 폴더 구성
 ```
 index.html
-data/config.js     ← balance, map, monster names/paths, AI levels per night, phone lines, death tips (edit these)
-src/assets.js      image loading + drawn graphics (office, rooms, characters)
-src/fx.js          screen effects (camera look, glow, film grain, automatic quality)
-src/audio.js       sounds (placeholder synthesized sounds)
-src/systems.js     save, power, monster AI
-src/views.js       office and CCTV screens
-src/ui.js          loading, title, custom night, 6AM, game over, pause, HUD
-src/game.js        main loop and input
-assets/img/        ← put your images here
-assets/sfx/        ← put your sound effects here
-tests/             automated tests (run the real game code without a browser)
-tools/simulate.js  balance simulator
-tools/screenshots.js  captures every screen for comparing graphics
-tools/mp3-gain.js  makes a quiet MP3 louder without losing quality
-tools/sfx-wav.js   trims silence and makes left/right copies of a sound effect
-임시-소리/          background music, the 6AM sound and sound effects
-tools/serve.ps1    development server
+data/config.js        밸런스, 맵, 괴물 이름과 설명, 밤별 AI, 게임 방법 메뉴의 글 (여기를 고치면 됩니다)
+src/assets.js         이미지 로딩과 직접 그린 그래픽 (사무실, 방, 캐릭터), 조명
+src/fx.js             화면 효과 (CCTV 느낌, 빛 번짐, 노이즈, 자동 품질)
+src/audio.js          소리 (파일 재생과 합성 효과음)
+src/systems.js        저장, 전력, 괴물 AI
+src/views.js          사무실과 CCTV 화면
+src/ui.js             로딩, 타이틀, 게임 방법, 커스텀 나이트, 6시, 게임 오버, 일시정지, HUD
+src/game.js           메인 루프와 입력
+assets/img/           이미지를 넣는 곳
+assets/sfx/           효과음을 넣는 곳
+임시-소리/             배경음악, 6시 소리, 효과음
+images/               캐릭터와 포스터 원본
+tests/                자동 테스트 (브라우저 없이 실제 게임 코드를 실행)
+tools/simulate.js     밸런스 시뮬레이터
+tools/browser-check.js  실제 브라우저로 한 판을 플레이하는 점검
+tools/screenshots.js  모든 화면 캡처
+tools/brightness.js   스크린샷이 얼마나 어두운지 숫자로 재기
+tools/mp3-gain.js     작은 MP3를 음질 손실 없이 키움
+tools/sfx-wav.js      효과음의 무음을 자르고 왼쪽용·오른쪽용 사본을 만듦
+tools/serve.ps1       개발 서버
 ```
 
-## Graphics
-Screen effects are in `src/fx.js`. They use Canvas 2D only, because WebGL cannot read images on `file://`.
+## 그래픽
+화면 효과는 `src/fx.js`에 있습니다. `file://`에서는 WebGL이 이미지를 읽을 수 없어서 Canvas 2D만 씁니다.
 
-- **Quality:** `graphics: { quality: 'auto' }` in `data/config.js`. `auto` starts light on computers without GPU acceleration and lowers the effects if the frame rate falls below 40. If the exhibition PC stutters, set `'medium'` or `'low'`.
-- **Brightness and noise:** `darkness` (0 to 1) darkens the office, cameras and title, but not the text or gauges. `noise` (0 to 1) sets how strong the screen noise is.
-- **Resolution:** the game draws at up to 2× on large screens, so text and lines stay sharp.
-- **Your own art still wins:** a PNG at the paths below replaces the drawn version and still gets the same camera effects.
+`data/config.js`의 `graphics`에서 조절합니다.
 
-To see every screen at once, run this and open the `sheet-*.png` files:
+| 값 | 뜻 |
+|---|---|
+| `quality` | `'auto'`는 GPU 가속이 없는 PC에서 가벼운 효과로 시작하고, 프레임이 40 아래로 떨어지면 단계를 내립니다. 전시 PC가 끊기면 `'medium'`이나 `'low'`로 고정하세요 |
+| `darkness` | 빛이 닿지 않는 곳이 얼마나 어두운지(0~1). 0이면 전부 보이고, 1이면 거의 검정입니다. 빛이 닿는 곳의 밝기는 바뀌지 않습니다 |
+| `noise` | 화면 노이즈의 세기(0~1) |
+
+### 조명
+화면에 보이는 광원(전등, 모니터, 스포트라이트, 버튼 램프)이 비추는 곳만 보이고, 그 빛이 닿지 않는 곳은 어둠에 잠깁니다.
+
+- **사무실:** 책상 위 전등이 책상과 그 둘레만 비춥니다. 양쪽 문은 어둠 속에 있고, 문 옆 버튼의 램프만 보입니다. 문을 닫으면 버튼의 붉은 빛이 문에 비칩니다.
+- **문 밖:** 조명을 켜면 문 바로 위의 등 하나가 문 앞만 비춥니다. 복도는 안쪽으로 멀어지며 어둠에 잠깁니다. 문 앞에 온 괴물은 처음에는 빛이 겨우 닿는 복도 안쪽에 서 있다가, 기다릴수록 문 쪽으로 다가오며 환하게 드러납니다.
+- **CCTV:** 방마다 켜져 있는 등이 다릅니다. 괴물은 서 있는 자리에 닿는 빛만큼만 보이고, 어둠 속에 서면 실루엣과 눈빛만 보입니다.
+- **타이틀:** 서쪽 복도(CAM 2A) 화면입니다. 등 아래만 보이고 복도 끝은 보이지 않습니다.
+
+어느 방에 어떤 등이 켜져 있는지는 `src/assets.js`의 `RIGS`에 있습니다. 등마다 위치, 닿는 거리(`r`), 세기(`a`)를 적습니다.
+
+화면이 얼마나 어두운지 숫자로 보려면 스크린샷 폴더를 넘겨 주세요. 폴더를 두 개 주면 전후를 비교합니다.
+
+```bash
+node tools/brightness.js my-shots
+```
+
+### 그 밖
+- 큰 화면에서는 최대 2배 해상도로 그려서 글자와 선이 선명합니다.
+- 아래 경로에 PNG를 넣으면 직접 그린 그래픽 대신 그 그림이 쓰이고, 같은 화면 효과가 입혀집니다.
+
+모든 화면을 한 번에 보려면 아래 명령을 실행하고 `sheet-*.png`를 엽니다.
 
 ```bash
 npm run shots -- my-shots
 ```
 
-Add `--size=1920x1080` to check a large screen or `--only=cam` to capture only some screens.
+`--size=1920x1080`을 붙이면 큰 화면으로, `--only=cam`을 붙이면 일부 화면만 찍습니다.
 
-## Testing and balance
-You need [Node.js](https://nodejs.org) for these. The game itself does not.
+## 테스트와 밸런스
+[Node.js](https://nodejs.org)가 필요합니다. 게임 자체는 Node.js 없이 실행됩니다.
 
 ```bash
 npm test
 ```
 
 ```bash
-npm run sim
-```
-
-```bash
 npm run test:browser
 ```
 
-`npm test` runs the game without a real screen. `npm run test:browser` opens the game the way a double-click does (`file://`) in your installed Edge or Chrome, with no window, and plays through one game in real time. Run it after changing how the game starts or how images are drawn, because browsers restrict `file://` pages in ways that `npm test` cannot see.
+```bash
+npm run sim
+```
 
-`npm run sim` plays hundreds of games with virtual players (beginner, average, expert, plus cheesy strategies such as never using the camera) on the real game code, then prints survival rates and causes of death.
-To try a value without editing the config, add it after the command:
+- **`npm test`:** 화면 없이 실제 게임 코드를 돌려 규칙과 버그 수정을 확인합니다.
+- **`npm run test:browser`:** 설치된 Edge나 Chrome으로 더블클릭과 같은 방식(`file://`)으로 열어 한 판을 실제 시간으로 플레이합니다. 브라우저는 `file://` 페이지에 `npm test`로는 볼 수 없는 제한을 걸기 때문에, 시작 과정이나 그림 그리는 코드를 고친 뒤에는 이것도 실행하세요.
+- **`npm run sim`:** 가상 플레이어(초보, 보통, 숙련, 카메라를 안 쓰는 꼼수 등)로 수백 판을 돌려 생존율과 사망 원인을 보여 줍니다.
+
+설정 파일을 고치지 않고 값을 시험하려면 명령 뒤에 붙입니다.
 
 ```bash
 node tools/simulate.js 300 1 CONFIG.power.perUsage=0.25 EXHIBITION_NIGHT.patience=6
 ```
 
-The virtual players are a baseline, not real people, so use the numbers to compare before and after a change. Real first-time players will probably do worse than the "beginner" bot.
+가상 플레이어는 실제 사람이 아니라 기준선입니다. 숫자 자체보다 변경 전후를 비교하는 데 쓰세요. 지금의 가상 플레이어는 CAM 2A를 보지 않아서 괴물3에게 잡히지 않습니다.
 
-The console shows `404` errors for optional images and sounds that are not there. This is expected: the game checks for each optional file so that you can add one just by dropping it in.
+브라우저 콘솔에 없는 이미지와 소리에 대한 `404` 오류가 보이는데 정상입니다. 파일을 넣기만 하면 쓰이도록 게임이 선택 파일을 하나씩 찾아보기 때문입니다.
 
-## Character images
-Replace `assets/img/monsters/m1.png` ~ `m4.png` (transparent PNGs) and the change shows up everywhere: office doors, CCTV, jumpscares, title and custom night.
-Size, bust (upper-body) mode, glowing-eye positions in the dark and the jumpscare zoom area are set in the `sprite` entries in `data/config.js`.
-(Originals are in `images/`: m1 = 1 (3), m2 = 1 (4), m3 = 1 (2), m4 = 1 (1))
+## 캐릭터 이미지
+`assets/img/monsters/m1.png` ~ `m4.png`(투명 PNG)를 바꾸면 사무실 문, CCTV, 점프스케어, 게임 방법, 커스텀 나이트에 모두 반영됩니다.
+크기, 상반신 모드, 어둠 속 눈 위치, 점프스케어에서 확대할 얼굴 영역은 `data/config.js`의 `sprite`에서 정합니다.
+원본은 `images/`에 있습니다 (m1 = 1 (3), m2 = 1 (4), m3 = 1 (2), m4 = 1 (1)).
 
-## Swapping images (backgrounds etc., optional)
-Backgrounds are drawn in code, so these files are not required. Add them only if you want to use your own artwork.
-Put a **PNG** at the path below and it is used automatically. Any image you have not added stays as the placeholder graphic.
+## 배경 이미지 바꾸기 (선택)
+배경은 코드로 그리므로 아래 파일은 없어도 됩니다. 직접 그린 그림을 쓰고 싶을 때만 `assets/img/` 아래 해당 경로에 PNG를 넣으세요.
 
-### Office (1600×720, all layers drawn at the same size)
-| File | Contents |
+### 사무실 (1600×720, 모든 레이어가 같은 크기)
+| 파일 | 내용 |
 |---|---|
-| `office/office.png` | Base office background |
-| `office/light_left.png`, `light_right.png` | Lit left/right doorway (transparent PNG, only the doorway area drawn) |
-| `office/m1_left.png` | 괴물1 standing at the left door (shown when the light is on) |
-| `office/m2_right.png` | 괴물2 standing at the right door |
-| `office/door_left.png`, `door_right.png` | Closed shutter (slides down inside the doorway) |
-| `office/m4_powerout.png` | 괴물4's eyes/face at the left door during a blackout |
+| `office/office.png` | 사무실 기본 배경 |
+| `office/light_left.png`, `light_right.png` | 불 켜진 왼쪽 / 오른쪽 문 밖 (투명 PNG, 문 안쪽만 그림) |
+| `office/m1_left.png` | 왼쪽 문 앞의 괴물1 (조명을 켰을 때) |
+| `office/m2_right.png` | 오른쪽 문 앞의 괴물2 |
+| `office/door_left.png`, `door_right.png` | 닫힌 셔터 (문 안에서 내려옴) |
+| `office/m4_powerout.png` | 정전 때 왼쪽 문의 괴물4 |
 
-Door positions: left `x140 y150 w220 h450`, right `x1240 y150 w220 h450` (can be changed in `config.js`)
+문 위치는 왼쪽 `x140 y150 w220 h450`, 오른쪽 `x1240 y150 w220 h450`이고 `config.js`의 `doors`에서 바꿀 수 있습니다.
 
 ### CCTV (1280×720)
-- Base room image: `cam/<room>.png`
-- Monster overlay (transparent PNG drawn over the room image): `cam/<room>_<monster>.png`
+- 방 배경: `cam/<방>.png`
+- 괴물 (방 위에 겹쳐 그리는 투명 PNG): `cam/<방>_<괴물>.png`
 
-| Room key | CAM | Monsters that can appear |
+| 방 | CAM | 나올 수 있는 괴물 |
 |---|---|---|
-| `stage` | 1A Main stage | m1, m2, m4 |
-| `hall` | 1B Dining hall | m1, m2, m4 |
-| `cove` | 1C Curtain stage | `cove_m3_0` ~ `cove_m3_3` (curtain stages 0–3; stage 3 is empty) |
-| `backstage` | 5 Backstage | m1 |
-| `storage` | 3 Storage | m1 |
-| `westHall` | 2A West hall | m1, `westHall_m3_run` (괴물3 running) |
-| `westCorner` | 2B West hall end | m1 |
-| `restroom` | 7 Restrooms | m2, m4 |
-| `kitchen` | 6 Kitchen | audio only (no image needed) |
-| `eastHall` | 4A East hall | m2, m4 |
-| `eastCorner` | 4B East hall end | m2, m4 |
+| `stage` | 1A 메인 무대 | m1, m2, m4 |
+| `hall` | 1B 식당 홀 | m1, m2, m4 |
+| `cove` | 1C 커튼 무대 | `cove_m3_0` ~ `cove_m3_3` (커튼 단계 0~3, 3은 빈 무대) |
+| `backstage` | 5 무대 뒤 | m1 |
+| `storage` | 3 창고 | m1 |
+| `westHall` | 2A 서쪽 복도 | m1, `westHall_m3_run` (달려오는 괴물3) |
+| `westCorner` | 2B 서쪽 복도 끝 | m1 |
+| `restroom` | 7 화장실 | m2, m4 |
+| `kitchen` | 6 주방 | 소리만 들림 (이미지 필요 없음) |
+| `eastHall` | 4A 동쪽 복도 | m2, m4 |
+| `eastCorner` | 4B 동쪽 복도 끝 | m2, m4 |
 
-Example: `assets/img/cam/hall.png` (empty hall) + `assets/img/cam/hall_m1.png` (괴물1 only, transparent background)
+예: `assets/img/cam/hall.png`(빈 식당) + `assets/img/cam/hall_m1.png`(괴물1만, 투명 배경)
 
-### Other
+### 그 밖
 - `jumpscare/m1.png` ~ `m4.png` (1280×720)
-- `ui/title.png` (title background, 1280×720)
+- `ui/title.png` (타이틀 배경, 1280×720)
 
-## Music
-Set in `music` in `data/config.js`:
+## 소리
+소리 파일은 `data/config.js`의 `music`에 적습니다. 지금 쓰는 파일은 모두 `임시-소리/`에 있습니다.
 
-| Key | Current file | When it plays |
+| 키 | 파일 | 재생되는 때 |
 |---|---|---|
-| `bgm` | `임시-소리/bgm.mp3` | On repeat from the start of the night. Stops at a blackout, a jumpscare or 6AM |
-| `yeah` | `임시-소리/yeah-loud.mp3` | Once when you reach 6AM. The 6AM screen stays for `winSeconds` so it can finish |
+| `bgm` | `bgm.mp3` | 밤이 시작되면 반복. 정전, 점프스케어, 6시에 멈춤 |
+| `yeah` | `yeah-loud.mp3` | 6시에 도달하면 한 번. 끝까지 들리도록 6시 화면을 `winSeconds`초 유지 |
+| `door` | `SFX_door_open_and_closing.mp3` | 문을 닫거나 열 때 |
+| `scream` | `SFX_the_jumpscare-loud.mp3` | 점프스케어. 게임 오버 화면에서도 끝까지 재생 |
+| `static` | `SFX_noise.mp3` | 카메라를 보는 동안 |
+| `atdoor_L`, `atdoor_R` | `monster_at_door-left.wav`, `-right.wav` | 왼쪽 / 오른쪽 문 앞의 괴물을 조명으로 처음 확인했을 때 |
 
-- To use another file, change `file`. To change the music volume, change `volume` (0 to 1).
-- The music dips for a moment on important sounds such as footsteps at the door (`duck`), so it does not hide them.
-- Browsers do not allow sound before the first click, so the title screen is silent.
-- `yeah-loud.mp3` is `yeah.mp3` made 15 dB louder, because the original is about 8× quieter than the music at its peak. Volume cannot go above 1, so a file that is too quiet has to be made louder itself. This does not re-encode or lower the quality, and it leaves the original alone:
+- **파일 바꾸기:** `file`을 고칩니다. 음량은 `volume`(0~1)입니다. 줄을 지우면 합성 효과음으로 돌아갑니다.
+- **`start`:** 파일 앞의 무음을 건너뛰는 시간(초)입니다. 버튼을 누르자마자 소리가 나게 합니다.
+- **`duck`:** 발소리 같은 중요한 소리가 날 때 배경음악을 잠깐 줄이는 비율입니다.
+- **타이틀은 무음:** 브라우저가 첫 클릭 전에는 소리를 막습니다.
+
+### 그 밖의 효과음
+`music`에 없는 소리는 `assets/sfx/<키>.mp3` 파일이 있으면 그 파일을, 없으면 코드로 합성한 소리를 씁니다.
+
+`light`(반복) `cam_switch` `cam_up` `step` `chime` `knock` `powerdown` `musicbox`(반복) `laugh` `clatter` `run` `ambient`(반복) `error` `sting` `breath` `alarm` `hour` `drone`(반복)
+
+### 소리 파일 다듬기
+재생 음량은 1을 넘길 수 없어서, 너무 작은 파일은 파일 자체를 키워야 합니다. 다시 인코딩하지 않으므로 음질은 그대로이고 원본도 남습니다. `yeah-loud.mp3`는 15dB, `SFX_the_jumpscare-loud.mp3`는 3dB 키운 사본입니다.
 
 ```bash
 node tools/mp3-gain.js 임시-소리/yeah.mp3 임시-소리/yeah-loud.mp3 15
 ```
 
-## Swapping sounds
-Put an `assets/sfx/<key>.mp3` file in place, or add a line to `music` in `data/config.js` with the file's path. Any missing sound is replaced by a synthesized placeholder.
-
-Sound effect files in use now (all in `임시-소리/`):
-
-| Key | File | When it plays |
-|---|---|---|
-| `door` | `SFX_door_open_and_closing.mp3` | Opening or closing a door |
-| `scream` | `SFX_the_jumpscare-loud.mp3` | Jumpscare. Keeps playing over the game over screen. A copy of the original made 3 dB louder |
-| `static` | `SFX_noise.mp3` | While the camera is up |
-| `atdoor_L` `atdoor_R` | `monster_at_door-left.wav` `-right.wav` | You light up a monster at the left or right door for the first time |
-
-- `start` skips the silence at the beginning of a file, so the sound starts the moment you press the button.
-- The game cannot position a sound file left or right (a `file://` limit), only the synthesized sounds. For a sound where direction is a clue, make a left and a right copy and register them as `<key>_L` and `<key>_R`. This also trims silence:
+게임은 소리 파일에 좌우 방향을 줄 수 없습니다(`file://` 제한). 방향이 단서인 소리는 왼쪽용과 오른쪽용 사본을 만들어 `<키>_L`, `<키>_R`로 등록합니다. 이 도구는 앞뒤 무음도 잘라 줍니다.
 
 ```bash
 node tools/sfx-wav.js 임시-소리/SFX_monster_at_door.mp3 임시-소리/monster_at_door-left.wav --pan=-0.8
 ```
 
-`door` `light`(loop) `cam_switch` `cam_up` `step` `scream` `chime` `knock` `powerdown` `musicbox`(loop) `laugh` `clatter` `run` `ambient`(loop) `error` `sting` `ring` `breath` `alarm` `hour` `drone`(loop)
-
-## Changing names
-Edit `name` in `MONSTERS` in `data/config.js`. Changing it there updates every on-screen label. In phone lines (`PHONE`), write `{m1}` ~ `{m4}` to insert a monster's name.
+## 이름 바꾸기
+`data/config.js`의 `MONSTERS`에서 `name`을 고치면 화면의 모든 이름이 함께 바뀝니다.

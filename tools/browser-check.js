@@ -83,7 +83,7 @@ async function main() {
     const errorsBefore = b.errors.length;
     await js(`(() => { Fx.watch = () => {}; Fx.setLevel(2); G.screen = 'title'; })()`);
     await sleep(600);
-    await js(`(() => { Game.startNight(1); G.introT = 99; Game._update(1 / 60); const S = G.S; S.phoneOn = false; for (const id in S.monsters) S.monsters[id].ai = 0; S.camUp = true; S.camAnim = 1; S.curCam = 'hall'; })()`);
+    await js(`(() => { Game.startNight(1); G.introT = 99; Game._update(1 / 60); const S = G.S; for (const id in S.monsters) S.monsters[id].ai = 0; S.camUp = true; S.camAnim = 1; S.curCam = 'hall'; })()`);
     await sleep(600);
     await js(`Game.jumpscare('m2')`);
     await sleep(600);

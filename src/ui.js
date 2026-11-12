@@ -1,9 +1,8 @@
 // =====================================================================
-//  화면: 로딩 / 타이틀 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 전화 / 일시정지
+//  화면: 로딩 / 타이틀 / 게임 방법 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 일시정지
 // =====================================================================
 const UI = (() => {
   const CAM_BAR = { x: 340, y: 672, w: 500, h: 38 };
-  const PHONE_BTN = { x: 905, y: 32, w: 76, h: 28 };
 
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // 공통 판: 어두운 유리판에 호박색 테두리
@@ -26,11 +25,21 @@ const UI = (() => {
     panel(c, b.x, b.y, b.w, b.h, { fill: hov ? 'rgba(255,184,77,0.24)' : 'rgba(16,17,18,0.92)', line: hov ? THEME.amber : 'rgba(255,255,255,0.28)', r: 4 });
     T(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.size || 22) * 0.36, { size: b.size || 22, bold: true, align: 'center', color: hov ? '#fff' : '#ddd8ca' });
   }
-  // 게임 시간(초) → "3:24 AM"
+  // 게임 시간(초) → 화면에 보이는 시각 (0 = 12시 … 5 = 5시, 6 = 6시)
+  // 각 시각이 머무는 길이는 CONFIG.hourLength 의 비율을 따르고, 전체 길이는 hourSeconds × 6 입니다.
+  function hourOf(sec) {
+    const total = CONFIG.hourSeconds * 6;
+    if (sec >= total) return 6;
+    const w = CONFIG.hourLength && CONFIG.hourLength.length === 6 ? CONFIG.hourLength : [1, 1, 1, 1, 1, 1];
+    const sum = w.reduce((a, b) => a + b, 0);
+    let end = 0;
+    for (let h = 0; h < 6; h++) { end += total * w[h] / sum; if (sec < end) return h; }
+    return 6;
+  }
+  // 게임 시간(초) → "3 AM". 긴장감을 위해 분은 보여 주지 않습니다.
   function clockText(sec) {
-    const mins = Math.floor(sec / CONFIG.hourSeconds * 60);
-    const h = Math.min(6, Math.floor(mins / 60)), m = mins % 60;
-    return `${h === 0 ? 12 : h}:${String(m).padStart(2, '0')} AM`;
+    const h = hourOf(sec);
+    return `${h === 0 ? 12 : h} AM`;
   }
 
   // ----- 로딩 -----
@@ -48,6 +57,7 @@ const UI = (() => {
     const d = Save.data, b = [];
     if (CONFIG.exhibition) {
       b.push({ label: '게임 시작', act: () => Game.startNight(1) });
+      b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
       b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
       return b;
     }
@@ -55,6 +65,7 @@ const UI = (() => {
     if (d.maxNight > 1) b.push({ label: `계속하기  (${d.maxNight}번째 밤)`, act: () => Game.startNight(d.maxNight) });
     if (d.unlock6) b.push({ label: '6번째 밤', act: () => Game.startNight(6) });
     if (d.unlockCustom) b.push({ label: '커스텀 나이트', act: () => { G.screen = 'custom'; } });
+    b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
     b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
     return b;
   }
@@ -97,8 +108,9 @@ const UI = (() => {
     f.drawImage(PH.camBase('westHall'), 0, 0, 1280, 720);
     if (pos) PH.drawMonster(f, 'm4', pos[0], pos[1], pos[2], { dark: true, body: true, alive: true });
     f.restore();
+    PH.roomFlicker(f, 'westHall');
     Fx.gradeCctv(f);
-    Fx.vignette(f, 0.8);
+    Fx.vignette(f, 0.68);
     Fx.grain(f, 0.22);
     Fx.mood(f);
     // 화면에 찍힌 글자
@@ -110,9 +122,9 @@ const UI = (() => {
     if (blink) PH.noise(f, 0.75);
     Fx.feedPresent(c, { glitch: blink ? 0.5 : 0 });
     // 왼쪽을 어둡게 해 글자가 잘 보이도록
-    const g = c.createLinearGradient(0, 0, 800, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0.9)'); g.addColorStop(0.62, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g; c.fillRect(0, 0, 800, G.H);
+    const g = c.createLinearGradient(0, 0, 620, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.88)'); g.addColorStop(0.55, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 620, G.H);
   }
   function drawTitle(c) {
     const bg = Assets.get('ui/title');
@@ -126,9 +138,7 @@ const UI = (() => {
     titleButtons().forEach(b => drawButton(c, b));
     const st = Save.data.stats;
     if (CONFIG.exhibition) {
-      const mins = Math.round(CONFIG.hourSeconds * 6 / 60);
-      T(c, `오전 6시까지 살아남기  ·  약 ${mins}분`, 100, 328, { size: 21, bold: true, color: THEME.amber });
-      if (Math.floor(G.t * 1.6) % 2 === 0) T(c, '아무 곳이나 클릭하면 시작', 100, 432, { size: 19, color: '#a8a496' });
+      T(c, '오전 6시까지 살아남기', 100, 328, { size: 21, bold: true, color: THEME.amber });
       if (st.plays > 0) {
         T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 496, { size: 19, color: '#c4bfb1' });
         if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 524, { size: 19, mono: true, color: THEME.amber });
@@ -137,11 +147,62 @@ const UI = (() => {
       const stars = (Save.data.unlock6 ? '★' : '') + (Save.data.unlockCustom ? '★' : '');
       if (stars) T(c, stars, 100, 332, { size: 28, color: THEME.amber });
     }
-    T(c, CONFIG.caution, 100, 622, { size: 15, bold: true, color: '#d98e4a' });
-    T(c, '마우스  ·  Space 카메라  ·  A / D 문  ·  Q / E 조명  ·  ← → 시선', 100, 652, { size: 15, color: '#8f8b7e' });
-    const sound = Save.data.muted ? '꺼짐' : '켜짐', flash = Save.data.reduceFlash ? '켜짐' : '꺼짐';
-    T(c, `M 소리 ${sound}  ·  L 깜빡임 줄이기 ${flash}  ·  F 전체 화면`, 100, 678, { size: 15, color: '#8f8b7e' });
+    // 조작과 규칙 설명은 "게임 방법" 메뉴에 있습니다. 여기에는 안전 경고만 둡니다.
+    T(c, CONFIG.caution, 100, 678, { size: 15, bold: true, color: '#d98e4a' });
     if (G.debug) T(c, 'R: 도전 기록 초기화', 1240, 676, { size: 14, align: 'right', color: '#6a6' });
+  }
+
+  // ----- 게임 방법 (타이틀에서 여는 안내 화면) -----
+  // 내용은 data/config.js 의 help 와 MONSTERS 의 tip 에서 가져옵니다.
+  function helpButtons() {
+    return [
+      { x: 60, y: 644, w: 200, h: 52, label: '뒤로', act: () => { G.screen = 'title'; } },
+      { x: 1020, y: 644, w: 200, h: 52, label: '게임 시작', act: () => Game.startNight(1) },
+    ];
+  }
+  function drawHelp(c) {
+    const H = CONFIG.help || {};
+    c.fillStyle = '#060707'; c.fillRect(0, 0, G.W, G.H);
+    T(c, '게임 방법', 60, 66, { size: 38, bold: true, color: '#ece6d8', track: 4 });
+    c.fillStyle = THEME.red; c.fillRect(60, 80, 150, 3);
+    const head = (text, x, y) => T(c, text, x, y, { size: 15, bold: true, color: THEME.amber, track: 3 });
+
+    // 왼쪽: 목표, 조작, 기억할 것
+    let y = 122;
+    head('목표', 60, y);
+    const goal = wrapText(c, H.goal || '', 540, 19);
+    goal.forEach((l, i) => T(c, l, 60, y + 30 + i * 27, { size: 19, bold: true, color: '#efe9dc' }));
+    y += 30 + goal.length * 27 + 22;
+    head('조작', 60, y);
+    (H.controls || []).forEach(([k, what], i) => {
+      const ry = y + 30 + i * 30;
+      T(c, k, 60, ry, { size: 17, bold: true, color: THEME.amber });
+      T(c, what, 250, ry, { size: 17, color: '#d9d4c6' });
+    });
+    y += 30 + (H.controls || []).length * 30 + 20;
+    head('기억할 것', 60, y);
+    let ry = y + 30;
+    (H.rules || []).forEach(text => {
+      c.fillStyle = THEME.amberDim; c.fillRect(60, ry - 12, 5, 5);
+      wrapText(c, text, 520, 17).forEach(l => { T(c, l, 76, ry, { size: 17, color: '#d9d4c6' }); ry += 25; });
+      ry += 5;
+    });
+
+    // 오른쪽: 녀석들
+    head('녀석들', 660, 122);
+    Object.keys(MONSTERS).forEach((id, i) => {
+      const d = MONSTERS[id], x = 660, top = 140 + i * 122;
+      panel(c, x, top, 560, 112, { fill: '#101112' });
+      c.fillStyle = d.color; c.fillRect(x, top, 4, 112);
+      c.save(); c.beginPath(); c.rect(x + 8, top + 4, 100, 104); c.clip();
+      PH.drawMonster(c, id, x + 58, top + 108, 0.23, { kind: 'door', body: true, alive: true });
+      c.restore();
+      T(c, d.name, x + 124, top + 30, { size: 19, bold: true, color: '#efe9dc' });
+      wrapText(c, d.tip || '', 410, 16).slice(0, 3).forEach((l, n) => T(c, l, x + 124, top + 56 + n * 23, { size: 16, color: '#c4bfb1' }));
+    });
+
+    helpButtons().forEach(b => boxButton(c, b));
+    Fx.vignette(c, 0.4);
   }
 
   // ----- 커스텀 나이트 -----
@@ -277,11 +338,6 @@ const UI = (() => {
     Fx.scanlines(c, 0.2);
     Fx.vignette(c, 0.72);
   }
-  function deadTip() {
-    if (G.deadInBlackout) return CONFIG.blackoutTip;
-    const d = MONSTERS[G.deadBy];
-    return (d && d.tip) || '';
-  }
   function drawDead(c) {
     c.fillStyle = '#040202'; c.fillRect(0, 0, G.W, G.H);
     PH.noise(c, Math.max(0.16, 0.95 - G.deadT / 1.6));
@@ -299,14 +355,6 @@ const UI = (() => {
     c.fillStyle = THEME.red; c.fillRect(100, 228, 410, 4);
     if (G.deadBy) T(c, `${MONSTERS[G.deadBy].name}에게 잡혔습니다`, 100, 276, { size: 25, bold: true, color: '#efe9dc' });
     T(c, `${clockText(G.deadTime)}까지 버텼습니다`, 100, 310, { size: 19, mono: true, color: THEME.amber });
-    const tip = deadTip();
-    if (tip && G.deadT > 0.8) {
-      const lines = wrapText(c, tip, 640, 21);
-      panel(c, 100, 352, 690, 62 + lines.length * 32);
-      c.fillStyle = THEME.amber; c.fillRect(100, 352, 4, 62 + lines.length * 32);
-      T(c, '다음에는 이렇게', 124, 382, { size: 15, bold: true, color: THEME.amber, track: 2 });
-      lines.forEach((l, i) => T(c, l, 124, 416 + i * 32, { size: 21, color: '#efe9dc' }));
-    }
     if (G.deadT > 2) T(c, '클릭하면 다시 도전  ·  Esc 타이틀로', 100, 660, { size: 16, color: '#a8a496' });
     Fx.scanlines(c, 0.2);
     Fx.vignette(c, 0.7);
@@ -342,17 +390,11 @@ const UI = (() => {
   }
   function drawHUD(c) {
     const S = G.S;
-    // 시계와 밤 진행도
-    const hour = Math.min(5, Math.floor(S.time / CONFIG.hourSeconds));
-    panel(c, 1068, 22, 190, 104);
+    // 시계: 시(時)만 보여 줍니다. 남은 시간을 알려 주는 진행 막대나 분은 일부러 없앴습니다.
+    const hour = Math.min(5, hourOf(S.time));
+    panel(c, 1068, 22, 190, 96);
     T(c, `${hour === 0 ? 12 : hour} AM`, 1244, 68, { size: 44, bold: true, align: 'right', mono: true, color: S.hourFlash > 0 ? '#fff2c4' : THEME.amber, glow: THEME.amberGlow, glowSize: S.hourFlash > 0 ? 26 : 12 });
-    const prog = S.time / CONFIG.hourSeconds;
-    for (let i = 0; i < 6; i++) {
-      const x = 1084 + i * 27.6;
-      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x, 80, 24, 5);
-      c.fillStyle = THEME.amber; c.fillRect(x, 80, 24 * clamp01(prog - i), 5);
-    }
-    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 1244, 110, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
+    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 1244, 100, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
 
     // 전력 계기판
     const pct = Math.max(0, Math.ceil(S.power));
@@ -396,35 +438,6 @@ const UI = (() => {
       c.fillStyle = g; c.fillRect(Math.min(x0, x1), 0, 130, G.H);
     });
   }
-  // 첫날 초반: 문과 버튼이 화면 밖에 있다는 것을 알려 줌
-  function drawHints(c) {
-    const S = G.S;
-    if (S.custom || S.night !== 1 || S.camUp || S.time > 25) return;
-    const fade = Math.min(1, (25 - S.time) / 3);
-    const hint = (text, x, align) => {
-      c.save(); c.globalAlpha = fade;
-      T(c, text, x, 360, { size: 18, bold: true, align, color: THEME.amber, glow: 'rgba(0,0,0,0.95)', glowSize: 8 });
-      c.restore();
-    };
-    if (S.scrollX > 40) hint('◀ 왼쪽 문', 24, 'left');
-    if (S.scrollX < CONFIG.officeWidth - G.W - 40) hint('오른쪽 문 ▶', G.W - 24, 'right');
-  }
-  function phoneLine() {
-    const S = G.S;
-    if (!S.phoneOn || S.phoneT < 1) return null;
-    const lines = PHONE[S.night], idx = Math.floor((S.phoneT - 1) / CONFIG.phoneLineSec);
-    if (!lines || idx >= lines.length) return null;
-    return lines[idx].replace(/\{(m\d)\}/g, (all, id) => (MONSTERS[id] ? MONSTERS[id].name : all));
-  }
-  function drawPhone(c) {
-    const line = phoneLine();
-    if (!line) return;
-    panel(c, 290, 22, 700, 90, { fill: 'rgba(6,8,8,0.86)' });
-    c.fillStyle = THEME.phos; c.fillRect(290, 22, 4, 90);
-    T(c, '전화 수신 중', 308, 46, { size: 14, bold: true, color: THEME.phos, track: 2 });
-    wrapText(c, line, 590, 19).slice(0, 2).forEach((l, i) => T(c, l, 308, 74 + i * 26, { size: 19, color: '#efe9dc' }));
-    boxButton(c, { ...PHONE_BTN, label: '건너뛰기', size: 14 });
-  }
 
   // ----- 마우스 커서 모양 -----
   function wantsPointer() {
@@ -432,13 +445,13 @@ const UI = (() => {
     switch (G.screen) {
       case 'title': return CONFIG.exhibition || titleButtons().some(b => hit(b, x, y));
       case 'custom': return customButtons().some(b => hit(b, x, y));
+      case 'help': return helpButtons().some(b => hit(b, x, y));
       case 'dead': return G.deadT > 2;
       case 'win': return G.winT > 3;
       case 'play': {
         const S = G.S;
         if (G.paused) return pauseButtons().some(b => hit(b, x, y));
         if (S.jumpscare) return false;
-        if (phoneLine() && hit(PHONE_BTN, x, y)) return true;
         if (S.powerOut) return false;
         if (S.camUp && S.camAnim >= 1) return !!Camera.roomAt(x, y);
         return S.camAnim <= 0 && Office.buttonAt(x, y);
@@ -455,13 +468,13 @@ const UI = (() => {
       return;
     }
     if (G.screen === 'custom') { const b = customButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
+    if (G.screen === 'help') { const b = helpButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
     if (G.screen === 'dead' && G.deadT > 2) { Game.retry(); return; }
     if (G.screen === 'win' && G.winT > 3) { G.winT = 99; return; }
     if (G.screen === 'play') {
       const S = G.S;
       if (G.paused) { const b = pauseButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
       if (S.jumpscare) return;
-      if (phoneLine() && hit(PHONE_BTN, mx, my)) { S.phoneOn = false; return; }
       if (S.powerOut) return;
       if (S.camUp && S.camAnim >= 1) Camera.click(mx, my);
       else if (S.camAnim <= 0) Office.click(mx, my);
@@ -469,7 +482,7 @@ const UI = (() => {
   }
 
   return {
-    CAM_BAR, clockText, logo, rays, drawLoading, drawTitle, titleDefault, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
-    drawPause, drawHUD, drawCamBar, drawCues, drawHints, drawPhone, phoneLine, toast, tick, wantsPointer, click,
+    CAM_BAR, hourOf, clockText, logo, rays, drawLoading, drawTitle, titleDefault, drawHelp, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
+    drawPause, drawHUD, drawCamBar, drawCues, toast, tick, wantsPointer, click,
   };
 })();

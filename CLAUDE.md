@@ -13,6 +13,7 @@ Plain HTML5 Canvas + JavaScript survival-horror game. Korean UI. See README.md f
 - `npm test`: runs `tests/*.test.js` with `node --test` (no dependencies). Includes balance guards, so keep it passing after tuning.
 - `npm run test:browser`: plays the game in real time from `file://` in headless Edge or Chrome, with no dependencies. Run it after touching startup, image loading or canvas code.
 - `npm run shots -- <folder>`: captures every screen in a real browser. See the `visual-review` skill.
+- `node tools/brightness.js <folder> [<folder2>]`: how dark each captured screen is, or a before/after comparison. See the `scene-lighting` skill.
 - `npm run sim`: balance simulator. `node tools/simulate.js 300 1 CONFIG.power.perUsage=0.25` tries a value without editing the config.
 - `npm start`: dev server on http://localhost:8123. Add `?debug` to the URL to unlock the debug panel in exhibition mode.
 
@@ -23,6 +24,8 @@ Plain HTML5 Canvas + JavaScript survival-horror game. Korean UI. See README.md f
 - **Never read pixels from a canvas (`getImageData`, `toDataURL`) that has images drawn on it.** On `file://` every image counts as cross-origin, so it throws `SecurityError`. This once froze the game at the start of the first night. Reading a canvas you only filled by hand is fine.
 - **No WebGL either.** On `file://`, `texImage2D` with the game canvas or any image throws `SecurityError`. All effects in `src/fx.js` use `drawImage` and blend modes.
 - Camera feed order matters: room, then characters, then `Fx.gradeCctv`. Grading first makes characters look pasted on.
+- **Darkness comes from missing light, not dark paint.** Scenes are drawn fully visible, then a darkness layer covers them with holes where a light reaches (`RIGS`, `doorRig`, `officeLightMaps` in `src/assets.js`). Do not darken a whole screen with an overlay, and do not darken `PAL` colors. Anything that glows (lit bulbs, monster eyes, the lit doorway) is drawn after the darkness layer, or it disappears.
+- Monsters are lit by where they stand (`RIGS.<room>.spots`), not by the pixels behind them. In the dark they show as a silhouette with glowing eyes on purpose.
 - Anything drawn every frame must respect `Fx.level()`. The `auto` quality starts at level 0 without GPU acceleration, because level 2 at 1080p in software is close to unusable.
 - Automated browser windows stop producing frames after a few seconds, even on a blank page with no game, while JavaScript timers keep running. Do not read a sudden drop to 0-2 fps there as a game bug. `tools/cdp.js` keeps frames coming with `Page.startScreencast`. Frame rate on a real computer without a GPU has not been measured.
 - Read keys through `keyOf(e)` in `src/game.js` (uses `e.code`). `e.key` is `ㅁ` or `Process` in Korean input mode.
