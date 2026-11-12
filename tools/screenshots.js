@@ -34,6 +34,7 @@ const camScene = (name, room, monsters) => [name, `__cam('${room}', ${JSON.strin
 const SCENES = [
   ['title', `G.screen = 'title'`],
   ['help', `G.screen = 'help'`],
+  ['credits', `G.screen = 'credits'`],
   ['intro', `__play(); G.screen = 'intro'; G.introT = 1.5`],
   ['office-center', `__play()`],
   ['office-left-empty', `const S = __play(); S.scrollX = 0; S.lightL = true`],

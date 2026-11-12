@@ -1,5 +1,5 @@
 // =====================================================================
-//  화면: 로딩 / 타이틀 / 게임 방법 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 일시정지
+//  화면: 로딩 / 타이틀 / 게임 방법 / 크레딧 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 일시정지
 // =====================================================================
 const UI = (() => {
   // 카메라 바: 마우스를 올리기만 하면 카메라가 올라가거나 내려갑니다. 놓치지 않도록 크게 둡니다.
@@ -59,6 +59,7 @@ const UI = (() => {
     if (CONFIG.exhibition) {
       b.push({ label: '게임 시작', act: () => Game.startNight(1) });
       b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
+    b.push({ label: '크레딧', act: () => { G.screen = 'credits'; } });
       b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
       return b;
     }
@@ -67,6 +68,7 @@ const UI = (() => {
     if (d.unlock6) b.push({ label: '6번째 밤', act: () => Game.startNight(6) });
     if (d.unlockCustom) b.push({ label: '커스텀 나이트', act: () => { G.screen = 'custom'; } });
     b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
+    b.push({ label: '크레딧', act: () => { G.screen = 'credits'; } });
     b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
     return b;
   }
@@ -136,8 +138,8 @@ const UI = (() => {
     if (CONFIG.exhibition) {
       T(c, '오전 6시까지 살아남기', 100, 328, { size: 21, bold: true, color: THEME.amber });
       if (st.plays > 0) {
-        T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 496, { size: 19, color: '#c4bfb1' });
-        if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 524, { size: 19, mono: true, color: THEME.amber });
+        T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 556, { size: 19, color: '#c4bfb1' });
+        if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 584, { size: 19, mono: true, color: THEME.amber });
       }
     } else {
       const stars = (Save.data.unlock6 ? '★' : '') + (Save.data.unlockCustom ? '★' : '');
@@ -146,6 +148,31 @@ const UI = (() => {
     // 조작과 규칙 설명은 "게임 방법" 메뉴에 있습니다. 여기에는 안전 경고만 둡니다.
     T(c, CONFIG.caution, 100, 678, { size: 15, bold: true, color: '#d98e4a' });
     if (G.debug) T(c, 'R: 도전 기록 초기화', 1240, 676, { size: 14, align: 'right', color: '#6a6' });
+  }
+
+  // ----- 크레딧 (타이틀에서 여는 화면). 내용은 data/config.js 의 credits -----
+  function creditButtons() {
+    return [{ x: 60, y: 644, w: 200, h: 52, label: '뒤로', act: () => { G.screen = 'title'; } }];
+  }
+  function drawCredits(c) {
+    c.fillStyle = '#060707'; c.fillRect(0, 0, G.W, G.H);
+    T(c, '크레딧', 60, 66, { size: 38, bold: true, color: '#ece6d8', track: 4 });
+    c.fillStyle = THEME.red; c.fillRect(60, 80, 110, 3);
+    const groups = CONFIG.credits || [];
+    // 전체 높이를 재서 화면 가운데에 놓습니다
+    const lineH = 44, headH = 62, gap = 34;
+    const total = groups.reduce((h, g) => h + headH + g.names.length * lineH, 0) + gap * Math.max(0, groups.length - 1);
+    let y = Math.max(130, (G.H - total) / 2);
+    for (const g of groups) {
+      T(c, g.title, 640, y + 24, { size: 22, bold: true, align: 'center', color: THEME.amber, track: 6, glow: THEME.amberGlow, glowSize: 12 });
+      c.fillStyle = THEME.line; c.fillRect(540, y + 40, 200, 1);
+      y += headH;
+      g.names.forEach((name, i) => T(c, name, 640, y + 30 + i * lineH, { size: 28, bold: true, align: 'center', color: '#efe9dc' }));
+      y += g.names.length * lineH + gap;
+    }
+    creditButtons().forEach(b => boxButton(c, b));
+    Fx.scanlines(c, 0.12);
+    Fx.vignette(c, 0.55);
   }
 
   // ----- 게임 방법 (타이틀에서 여는 안내 화면) -----
@@ -442,6 +469,7 @@ const UI = (() => {
       case 'title': return CONFIG.exhibition || titleButtons().some(b => hit(b, x, y));
       case 'custom': return customButtons().some(b => hit(b, x, y));
       case 'help': return helpButtons().some(b => hit(b, x, y));
+      case 'credits': return creditButtons().some(b => hit(b, x, y));
       case 'dead': return G.deadT > 2;
       case 'win': return G.winT > 3;
       case 'play': {
@@ -465,6 +493,7 @@ const UI = (() => {
     }
     if (G.screen === 'custom') { const b = customButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
     if (G.screen === 'help') { const b = helpButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
+    if (G.screen === 'credits') { const b = creditButtons().find(b => hit(b, mx, my)); if (b) b.act(); return; }
     if (G.screen === 'dead' && G.deadT > 2) { Game.retry(); return; }
     if (G.screen === 'win' && G.winT > 3) { G.winT = 99; return; }
     if (G.screen === 'play') {
@@ -478,7 +507,7 @@ const UI = (() => {
   }
 
   return {
-    CAM_BAR, hourOf, clockText, logo, rays, drawLoading, drawTitle, drawHelp, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
+    CAM_BAR, hourOf, clockText, logo, rays, drawLoading, drawTitle, drawHelp, drawCredits, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
     drawPause, drawHUD, drawCamBar, drawCues, toast, tick, wantsPointer, click,
   };
 })();

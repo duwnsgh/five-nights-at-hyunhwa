@@ -512,3 +512,20 @@ test('밸런스: 실력이 좋을수록 더 잘 살아남는다', () => {
   assert.ok(novice > 0.15, `초보도 이길 가능성이 있어야 함 (${novice})`);
   assert.ok(expert < 0.99, `숙련도 질 수 있어야 함 (${expert})`);
 });
+
+test('타이틀의 크레딧 메뉴에 설정한 이름이 모두 나온다', () => {
+  const g = boot();
+  g.G.screen = 'title';
+  g.click(120, 352 + 60 * 2 + 20);          // 세 번째 버튼
+  assert.equal(g.G.screen, 'credits');
+  const texts = [];
+  g.G.ctx.fillText = function (t) { texts.push(String(t)); };
+  g.Game._render();
+  const all = texts.join('|');
+  for (const group of g.CONFIG.credits) {
+    assert.ok(all.includes(group.title), group.title);
+    for (const name of group.names) assert.ok(all.includes(name), name);
+  }
+  g.click(60 + 20, 644 + 20);               // 뒤로
+  assert.equal(g.G.screen, 'title');
+});

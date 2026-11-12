@@ -97,7 +97,7 @@ test('마우스 커서 판정이 모든 화면에서 오류 없이 동작한다'
   const g = boot();
   const check = () => assert.doesNotThrow(() => g.UI.wantsPointer());
   check();
-  for (const screen of ['title', 'help', 'custom', 'intro', 'dead', 'win']) { g.G.screen = screen; g.G.S = g.G.S || null; if (screen !== 'intro') check(); }
+  for (const screen of ['title', 'help', 'credits', 'custom', 'intro', 'dead', 'win']) { g.G.screen = screen; g.G.S = g.G.S || null; if (screen !== 'intro') check(); }
   const S = g.startPlay(1);
   check();
   S.camUp = true; S.camAnim = 1;

@@ -222,6 +222,7 @@ const Game = (() => {
       case 'title': UI.drawTitle(c); break;
       case 'custom': UI.drawCustom(c); break;
       case 'help': UI.drawHelp(c); break;
+      case 'credits': UI.drawCredits(c); break;
       case 'intro': UI.drawIntro(c); break;
       case 'play': renderPlay(c); break;
       case 'win': UI.drawWin(c); break;
@@ -270,6 +271,7 @@ const Game = (() => {
         return;
       case 'custom': if (k === 'escape') G.screen = 'title'; return;
       case 'help': if (k === 'escape') G.screen = 'title'; return;
+      case 'credits': if (k === 'escape') G.screen = 'title'; return;
       case 'dead':
         if (k === 'escape') toTitle();
         return;

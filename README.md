@@ -33,6 +33,7 @@ HTML5 Canvas와 JavaScript만으로 만들었고, 설치나 빌드 없이 실행
 | 목표, 조작, 기억할 것 | `help`의 `goal`, `controls`, `rules` |
 | 괴물별 설명 | `MONSTERS`의 각 `tip` |
 | 타이틀의 경고 문구 | `caution` |
+| 크레딧 메뉴의 이름 | `credits` |
 
 ## 조작
 게임은 마우스만으로 합니다.
