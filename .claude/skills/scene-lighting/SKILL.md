@@ -18,7 +18,7 @@ A good screen has both: a clearly lit area and a clearly dark one. `tests/render
 | Scene | Lights are defined in | Notes |
 |---|---|---|
 | CCTV rooms | `RIGS.<room>.lights` | Room coordinates: x 0 left wall to 1 right wall, y 0 ceiling to 1 floor, z 0 camera to 1 far wall |
-| Corridor outside the office doors | `doorRig` | One lamp above the door. `doorSpot` moves the monster from the edge of the light to the door as it waits |
+| Outside the office doors | `doorScene` | Only a bare wall with light falling on it, on purpose: the user wants nothing to look at there except a monster. `doorSpot` and `doorLight` bring the monster closer and brighter as it waits |
 | Office | `officeLightMaps` | Screen-space pools: desk lamp, monitors, button LEDs, light spilling in from a lit doorway |
 | Title | Uses `RIGS.westHall` | The approaching figure is placed in `drawTitleFeed` in `src/ui.js` |
 

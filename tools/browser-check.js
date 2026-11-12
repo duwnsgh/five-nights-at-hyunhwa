@@ -41,16 +41,27 @@ async function main() {
 
     check('배경음악이 실제로 재생됨', await waitFor(js, `(() => { const l = Sfx.debugNodes().loops.bgm; return l && !l.el.paused && l.el.currentTime > 0.1; })()`, 5000));
 
-    await key('KeyA', 'ㅁ', 65);
-    check('한글 입력 상태에서 A 키로 문 닫힘', await js(`G.S.doorL === true`));
+    // 게임은 마우스만으로 합니다
     await key('KeyA', 'a', 65);
     await key('Space', ' ', 32);
-    check('Space 로 카메라 올라감', await waitFor(js, `G.S.camUp && G.S.camAnim >= 1`, 2000));
-    await key('Digit4', '4', 52);
-    await sleep(50);
-    check('숫자키로는 카메라가 바뀌지 않음', await js(`G.S.curCam === 'stage'`));
-    await key('Space', ' ', 32);
-    await waitFor(js, `G.S.camAnim <= 0`, 2000);
+    await sleep(100);
+    check('키보드로는 문과 카메라가 움직이지 않음', await js(`G.S.doorL === false && G.S.camUp === false`));
+    await js(`G.S.scrollX = 0`);
+    // 게임 좌표 → 창 좌표 (창 크기에 따라 캔버스가 줄어들어 있을 수 있음)
+    const toPage = expr => js(`(() => { const p = ${expr}, r = G.canvas.getBoundingClientRect(); return { x: r.left + p.x * r.width / G.W, y: r.top + p.y * r.height / G.H }; })()`);
+    const btn = await toPage(`({ x: CONFIG.buttons.leftDoor.x + 28, y: CONFIG.buttons.leftDoor.y + 28 })`);
+    await click(btn.x, btn.y);
+    check('빨간 버튼을 누르면 문이 닫힘', await js(`G.S.doorL === true`));
+    await click(btn.x, btn.y);
+    const bar = await toPage(`({ x: UI.CAM_BAR.x + UI.CAM_BAR.w / 2, y: UI.CAM_BAR.y + UI.CAM_BAR.h - 6 })`);
+    const mid = await toPage(`({ x: 640, y: 300 })`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: bar.x, y: bar.y });
+    check('아래 바에 마우스를 올리면 카메라가 올라감', await waitFor(js, `G.S.camUp && G.S.camAnim >= 1`, 2000));
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mid.x, y: mid.y });
+    await sleep(100);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: bar.x, y: bar.y });
+    check('다시 올리면 카메라가 내려감', await waitFor(js, `!G.S.camUp && G.S.camAnim <= 0`, 2000));
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mid.x, y: mid.y });
 
     await key('Escape', 'Escape', 27);
     const t1 = await js(`G.S.time`);

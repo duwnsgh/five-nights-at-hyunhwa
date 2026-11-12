@@ -74,12 +74,10 @@ window.CONFIG = {
     // [누르는 것, 하는 일]
     controls: [
       ['마우스를 좌우 끝으로', '사무실 둘러보기'],
-      ['A  /  D', '왼쪽 / 오른쪽 문 닫기·열기'],
-      ['Q  /  E', '왼쪽 / 오른쪽 문 밖 조명'],
-      ['Space', '카메라 올리기·내리기 (아래 바에 마우스를 올려도 됨)'],
+      ['빨간 버튼 클릭', '그쪽 문 닫기·열기'],
+      ['흰 버튼 클릭', '그쪽 문 밖 조명'],
+      ['아래 바에 마우스 올리기', '카메라 올리기·내리기'],
       ['도면 클릭', '카메라 전환'],
-      ['Esc', '일시정지'],
-      ['M  /  L  /  F', '소리 / 깜빡임 줄이기 / 전체 화면'],
     ],
     rules: [
       '문, 조명, 카메라는 쓰는 동안 전력이 닳아요. 전력이 0%가 되면 막을 방법이 없어요.',
@@ -95,10 +93,10 @@ window.CONFIG = {
   },
   // 문/조명 버튼 위치 (사무실 이미지 기준)
   buttons: {
-    leftDoor:   { x: 62,   y: 300, w: 56, h: 56, side: 'left',  kind: 'door',  key: 'A' },
-    leftLight:  { x: 62,   y: 376, w: 56, h: 56, side: 'left',  kind: 'light', key: 'Q' },
-    rightDoor:  { x: 1482, y: 300, w: 56, h: 56, side: 'right', kind: 'door',  key: 'D' },
-    rightLight: { x: 1482, y: 376, w: 56, h: 56, side: 'right', kind: 'light', key: 'E' },
+    leftDoor:   { x: 62,   y: 300, w: 56, h: 56, side: 'left',  kind: 'door' },
+    leftLight:  { x: 62,   y: 376, w: 56, h: 56, side: 'left',  kind: 'light' },
+    rightDoor:  { x: 1482, y: 300, w: 56, h: 56, side: 'right', kind: 'door' },
+    rightLight: { x: 1482, y: 376, w: 56, h: 56, side: 'right', kind: 'light' },
   },
 
   officeMap: { x: 166, y: 250, w: 68, h: 52 },   // 도면에서 사무실 위치
@@ -141,7 +139,7 @@ window.MONSTERS = {
   m1: {
     name: '마산', color: '#7a5cff', type: 'door', side: 'left',
     sprite: { file: 'monsters/m1', h: 440, eyes: [[188, 92], [222, 96]], face: { x: 0.2, y: 0.02, w: 0.6, h: 0.36 } },
-    tip: '왼쪽 문으로 와요. 화면 왼쪽이 붉게 번쩍이면 조명(Q)으로 확인하고, 보이면 바로 왼쪽 문(A)을 닫으세요.',
+    tip: '왼쪽 문으로 와요. 화면 왼쪽이 붉게 번쩍이면 왼쪽 조명 버튼으로 확인하고, 보이면 바로 왼쪽 문을 닫으세요.',
     start: 'stage', interval: 4.97, doorRoom: 'leftDoor', retreat: 'hall',
     path: {
       stage: ['hall'],
@@ -156,7 +154,7 @@ window.MONSTERS = {
   m2: {
     name: '마유빈(SSR)', color: '#e8c33a', type: 'door', side: 'right',
     sprite: { file: 'monsters/m2', h: 440, eyes: [[160, 62], [190, 62]], face: { x: 0.12, y: 0, w: 0.76, h: 0.34 } },
-    tip: '오른쪽 문으로 와요. 화면 오른쪽이 붉게 번쩍이면 조명(E)으로 확인하고, 보이면 바로 오른쪽 문(D)을 닫으세요.',
+    tip: '오른쪽 문으로 와요. 화면 오른쪽이 붉게 번쩍이면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 4.98, doorRoom: 'rightDoor', retreat: 'hall',
     path: {
       stage: ['hall'],
@@ -171,7 +169,7 @@ window.MONSTERS = {
   m3: {
     name: '외계인 마유빈', color: '#e04848', type: 'runner', side: 'left',
     sprite: { file: 'monsters/m3', bust: true, h: 260, bottom: 150, eyes: [[150, 200], [290, 215]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
-    tip: '커튼 무대(CAM 1C)가 비어 있으면, 서쪽 복도(CAM 2A)를 보는 순간 달려와요. 보이면 카메라를 내리고 바로 왼쪽 문(A)! 문을 닫고 보면 오지 않아요.',
+    tip: '커튼 무대(CAM 1C)가 비어 있으면, 서쪽 복도(CAM 2A)를 보는 순간 달려와요. 보이면 카메라를 내리고 바로 왼쪽 문! 문을 닫고 보면 오지 않아요.',
     start: 'cove', interval: 5.01, runRoom: 'westHall',
     runDur: 2.8,               // CAM 2A 에 달려오는 모습이 보인 뒤 사무실에 도착하기까지의 시간(초). 이 안에 왼쪽 문을 닫아야 합니다.
     camRooms: [],
@@ -179,7 +177,7 @@ window.MONSTERS = {
   m4: {
     name: '마빡유빈', color: '#9a6a3a', type: 'boss', side: 'right',
     sprite: { file: 'monsters/m4', bust: true, h: 270, bottom: 150, eyes: [[213, 218], [318, 228]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
-    tip: '조명으로는 안 보여요. 동쪽 복도 끝(CAM 4B)에 보이면 오른쪽 문(D)을 닫으세요.',
+    tip: '조명으로는 안 보여요. 동쪽 복도 끝(CAM 4B)에 보이면 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 3.02, attackFrom: 'eastCorner', retreat: 'eastHall', patienceMul: 1.5,
     waitFor: ['m1', 'm2'],      // 이 괴물들이 무대를 떠나야 움직이기 시작
     hidesInDark: true,

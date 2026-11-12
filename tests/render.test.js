@@ -251,14 +251,11 @@ test('괴물이 서는 자리는 방 안이고 도면에 가려지지 않는다'
   }
 });
 
-test('문 밖 조명은 문 앞만 비춘다: 복도 안쪽은 보이지 않는다', () => {
-  const g = boot();
-  for (const side of ['left', 'right']) {
-    const D = g.CONFIG.doors[side], wall = side === 'left' ? 0 : 1;   // 문에서 보이는 쪽 벽
-    assert.ok(g.PH.doorLightAt(D, wall, 0.5, 0.1) > 0.5, `${side}: 문 바로 앞 벽`);
-    assert.ok(g.PH.doorLightAt(D, wall, 0.5, 0.4) < 0.03, `${side}: 복도 안쪽 벽`);
-    assert.ok(g.PH.doorLightAt(D, 0.5, 1, 0.6) < 0.01, `${side}: 복도 안쪽 바닥`);
-  }
+test('문 밖 조명을 켠 장면은 이미지 없이도, file:// 에서도 그려진다', () => {
+  const g = boot({ fileUrl: true });
+  const S = g.startPlay(1);
+  S.scrollX = 0; S.lightL = true; S.lightR = true;
+  assert.doesNotThrow(() => g.Game._render());
 });
 
 test('문 앞 괴물은 기다릴수록 가까이 오고 더 환하게 드러난다', () => {

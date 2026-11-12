@@ -26,17 +26,20 @@ test('첫 프레임 시각이 시작 시각보다 일러도 게임 시계가 음
   assert.ok(g.G.dt >= 0, `dt = ${g.G.dt}`);
 });
 
-test('한글 입력 상태에서도 단축키가 동작한다 (e.key 가 ㅁ 이어도 e.code 로 인식)', () => {
+test('게임은 마우스만으로 한다: 키보드로는 문, 조명, 카메라가 움직이지 않는다', () => {
   const g = boot();
   const S = g.startPlay(1);
-  g.key('KeyA', 'ㅁ');
-  assert.equal(S.doorL, true, 'A 위치 키 → 왼쪽 문');
-  g.key('KeyD', 'ㅇ');
-  assert.equal(S.doorR, true, 'D 위치 키 → 오른쪽 문');
-  g.key('KeyQ', 'ㅂ');
-  assert.equal(S.lightL, true, 'Q 위치 키 → 왼쪽 조명');
-  g.key('KeyE', 'Process');
-  assert.equal(S.lightR, true, 'E 위치 키 → 오른쪽 조명 (IME 는 Process 로도 보고함)');
+  for (const [code, key] of [['KeyA', 'a'], ['KeyD', 'd'], ['KeyQ', 'q'], ['KeyE', 'e'], ['KeyS', 's'], ['Space', ' '], ['KeyA', 'ㅁ']]) g.key(code, key);
+  assert.equal(S.doorL, false); assert.equal(S.doorR, false);
+  assert.equal(S.lightL, false); assert.equal(S.lightR, false);
+  assert.equal(S.camUp, false);
+  // 마우스로는 된다: 왼쪽 문 버튼과 조명 버튼
+  const b = g.CONFIG.buttons;
+  S.scrollX = 0;
+  g.click(b.leftDoor.x + 20, b.leftDoor.y + 20);
+  assert.equal(S.doorL, true);
+  g.click(b.leftLight.x + 20, b.leftLight.y + 20);
+  assert.equal(S.lightL, true);
 });
 
 test('마우스가 카메라 바 위에 있는 채로 시작해도 카메라가 저절로 올라가지 않는다', () => {
@@ -84,18 +87,16 @@ test('도면의 CAM 라벨 어디를 눌러도 그 카메라로 전환된다 (�
   assert.equal(S.curCam, 'westHall');
 });
 
-test('창 포커스를 잃으면 눌려 있던 방향키가 풀린다', () => {
+test('방향키로는 사무실 시선이 움직이지 않는다 (마우스를 화면 끝으로 가져가야 함)', () => {
   const g = boot();
   const S = g.startPlay(1);
-  g.keyDown('ArrowLeft', 'ArrowLeft');
-  g.step(0.1);
   const x = S.scrollX;
-  assert.ok(x < 160, '왼쪽으로 스크롤');
-  g.fireWindow('blur');
-  // 자동 일시정지가 켜지므로 해제 후 확인
-  if (g.G.paused) g.Game.setPaused(false);
-  g.step(0.2);
-  assert.equal(S.scrollX, x, '포커스를 잃은 뒤에는 더 스크롤되지 않음');
+  g.keyDown('ArrowLeft', 'ArrowLeft');
+  g.step(0.3);
+  assert.equal(S.scrollX, x);
+  g.G.mouse = { x: 5, y: 300 };
+  g.step(0.3);
+  assert.ok(S.scrollX < x, '마우스를 왼쪽 끝에 두면 왼쪽을 봄');
 });
 
 test('긴 글은 단어 중간이 아니라 띄어쓰기에서 줄이 바뀐다', () => {

@@ -257,42 +257,31 @@ const Game = (() => {
   function onKey(e) {
     G.keys[e.key] = true;
     const k = keyOf(e);
-    const confirm = k === 'enter' || k === ' ';
+    // 게임은 마우스만으로 합니다. 키보드에는 운영용 키만 남겨 둡니다:
+    //   Esc 일시정지·뒤로 / M 소리 / F 전체 화면 / L 깜빡임 줄이기 / ` 디버그
     if (k === 'm' && !e.repeat) { Save.data.muted = !Save.data.muted; Sfx.setMuted(Save.data.muted); Save.store(); return; }
     if (k === 'f' && !e.repeat) { toggleFullscreen(); return; }
     if ((k === '`' || k === 'f2') && debugAllowed()) { G.debug = !G.debug; e.preventDefault(); return; }
 
     switch (G.screen) {
       case 'title':
-        if (confirm) { e.preventDefault(); if (!e.repeat) UI.titleDefault(); }
         if (k === 'l' && !e.repeat) { Save.data.reduceFlash = !Save.data.reduceFlash; Save.store(); }
         if (k === 'r' && G.debug) Save.resetStats();
         return;
       case 'custom': if (k === 'escape') G.screen = 'title'; return;
       case 'help': if (k === 'escape') G.screen = 'title'; return;
       case 'dead':
-        if (confirm && !e.repeat && G.deadT > 2) { e.preventDefault(); retry(); }
         if (k === 'escape') toTitle();
         return;
-      case 'win':
-        if (confirm && !e.repeat && G.winT > 3) { e.preventDefault(); G.winT = 99; }
-        return;
+      case 'win': return;
       case 'play': break;
       default: return;
     }
 
     const S = G.S;
     if (k === 'escape') { if (!S.jumpscare) setPaused(!G.paused); return; }
-    if (G.paused) { if (confirm) { e.preventDefault(); setPaused(false); } return; }
-    if (S.jumpscare) return;
-    if (k === ' ' || k === 's') { e.preventDefault(); if (!e.repeat) Camera.toggle(); }
-    // 카메라 전환은 도면을 마우스로 눌러서만 합니다 (키보드로는 옮겨 다닐 수 없음)
-    if (S.camAnim <= 0 && !e.repeat) {
-      if (k === 'a') Office.toggleDoor('left');
-      if (k === 'd') Office.toggleDoor('right');
-      if (k === 'q') Office.toggleLight('left');
-      if (k === 'e') Office.toggleLight('right');
-    }
+    if (G.paused || S.jumpscare) return;
+    // 문, 조명, 카메라는 모두 마우스로만 조작합니다
     if (G.debug) {
       if (k === ']') G.timeScale = Math.min(32, G.timeScale * 2);
       if (k === '[') G.timeScale = Math.max(1, G.timeScale / 2);

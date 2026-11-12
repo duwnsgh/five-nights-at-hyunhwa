@@ -1051,50 +1051,32 @@ const PH = (() => {
     c.drawImage(officeDarkCv, LM_PAD, LM_PAD, L.w, L.h, 0, 0, CONFIG.officeWidth, 720);
   }
 
-  // ----- 문 밖 복도 -----
-  // 문은 복도가 시작되는 곳에 나 있고, 복도는 사무실 뒤편(화면 가운데 쪽)으로 멀어집니다.
-  // 문 바로 위의 등 하나가 문 앞만 비추므로, 멀어질수록 어두워지다 완전히 어둠에 잠깁니다.
-  const doorRigs = {};
-  function doorRig(D) {
-    const key = D.x;
-    if (doorRigs[key]) return doorRigs[key];
-    const isLeft = D.x < CONFIG.officeWidth / 2;
-    const VW = D.w * 2.1, VH = D.h * 1.12;                                // 복도 단면: 문보다 넓고 조금 높음
-    const ox = isLeft ? D.w * 0.75 : VW - D.w * 1.75, oy = D.h * 0.12;    // 그 안에서 문이 차지하는 자리
-    const bwW = VW * 0.2, bwX = isLeft ? VW * 0.92 : VW * 0.08 - bwW;     // 소실점은 사무실 가운데 쪽
-    const R = Room({ x: bwX, y: VH * 0.37, w: bwW, h: VH * 0.24 }, VW, VH, 6);
-    const doorX = (ox + D.w / 2) / VW;
-    const LR = Lights(R, { deep: 6.5, tall: VH / VW, ambient: 0.02, blur: 10, lights: [
-      { x: doorX, y: 0.07, z: 0.015, r: 2.1, a: 1.25, to: [doorX, 1, 0.05], spread: 76, soft: 26 },
-    ] });
-    return (doorRigs[key] = { R, LR, VW, VH, ox, oy, isLeft, doorX });
-  }
+  // ----- 문 밖 -----
+  // 문은 복도의 옆면으로 나 있어서, 문 밖으로는 바로 앞의 맞은편 벽만 보입니다.
+  // 조명을 켜도 '비추고 있다'는 느낌만 납니다: 민무늬 벽에 위에서 떨어지는 빛이 번질 뿐, 볼 것은 없습니다.
+  // 그래서 그 빛 속에 누가 서 있으면 그것만 보입니다.
   const litCache = {};
   function doorScene(D) {
     const key = D.x;
     if (litCache[key]) return litCache[key];
-    const g = doorRig(D), R = g.R, W = D.w, H = D.h, { cv, c: x } = bakeCanvas(W, H), rnd = rng('lit' + key);
-    const near = g.isLeft ? R.left : R.right;     // 문에서 보이는 쪽 벽
-    x.save();
-    x.beginPath(); x.rect(0, 0, W, H); x.clip();
-    x.translate(-g.ox, -g.oy);
-    shell(x, R, { ceil: '#1b1c20', wall: '#4b5663', tileA: '#b4ae9d', tileB: '#232428', stripe: '#8c2727', floorA: '#6b665c', floorB: '#262624' },
-      { floorCols: 7, floorRows: 16, bandRows: 16, ceilRows: 10 });
-    // 벽을 따라 멀어지는 배관
-    poly(x, quad(near, 0.07, 0.1, 0, 1), '#22242a');
-    poly(x, quad(near, 0.07, 0.078, 0, 1), 'rgba(255,255,255,0.16)');
-    // 문 가까이의 포스터(빛이 닿음)와 더 안쪽의 포스터, 옆 복도 입구(빛이 거의 닿지 않음)
-    sidePoster(x, near, 0.2, 0.52, 0.1, 0.19, '#3a5070', Assets.poster(g.isLeft ? 1 : 2), g.isLeft);
-    sidePoster(x, near, 0.22, 0.52, 0.33, 0.41, '#6a3040', Assets.poster(g.isLeft ? 3 : 0), g.isLeft);
-    poly(x, quad(near, 0.14, 1, 0.5, 0.58), '#050506');
-    grime(x, rnd, g.VW, g.VH, 16);
-    // 빛이 닿는 곳만 남김
-    g.LR.paint(x);
-    // 문 위 등에서 내려오는 빛
-    const fp = R.floor(g.doorX, 0.03);
-    lightCone(x, fp[0], g.oy - 14, 50, D.w * 1.5, D.h * 0.95, '255,226,170', 0.15);
-    floorShine(x, fp[0], fp[1] - 6, D.w * 0.62, D.h * 0.07, '255,226,170', 0.2);
-    x.restore();
+    const W = D.w, H = D.h, { cv, c: x } = bakeCanvas(W, H), rnd = rng('lit' + key);
+    const floorY = H * 0.9;
+    // 맞은편 벽 (무늬 없음)
+    let g = x.createLinearGradient(0, 0, 0, floorY);
+    g.addColorStop(0, '#4a4f55'); g.addColorStop(1, '#3a3e43');
+    x.fillStyle = g; x.fillRect(0, 0, W, floorY);
+    speckle(x, rnd, 0, 0, W, floorY, 260, 0.05);
+    // 벽 아래 걸레받이와 바닥
+    x.fillStyle = '#202225'; x.fillRect(0, floorY - 8, W, 8);
+    x.fillStyle = '#2c2b28'; x.fillRect(0, floorY, W, H - floorY);
+    grime(x, rnd, W, H, 8);
+    // 문 위의 등 하나가 위에서 비춥니다. 양옆과 아래는 빛이 닿지 않습니다.
+    const M = lightMap(W, H, 0.5);
+    M.beam(W / 2, -20, W * 0.2, W / 2, H * 0.92, W * 1.05, 0.7, 0.12);
+    M.pool(W / 2, H * 0.24, W * 0.62, H * 0.36, 0.55);
+    const d = shadowDepth() > 0 ? M.dark(ambientOf(0.03), 16) : null;
+    if (d) d.draw(x);
+    lightCone(x, W / 2, -14, 44, W * 1.25, H * 0.9, '255,226,170', 0.13);
     return (litCache[key] = cv);
   }
   function litDoor(c, D) {
@@ -1119,35 +1101,19 @@ const PH = (() => {
     c.fillStyle = g; c.fillRect(cx - 380, cy - 380, 760, 760);
     c.restore();
   }
-  // 문 앞 괴물의 자리. ratio = 얼마나 기다렸는지(0~1)
-  // 처음에는 복도 안쪽, 빛이 겨우 닿는 곳에 서 있다가 기다릴수록 문 쪽으로 다가옵니다.
+  // 문 앞 괴물의 자리. ratio = 얼마나 기다렸는지(0~1). 오래 기다릴수록 문으로 다가와 커집니다.
   function doorSpot(D, ratio) {
-    const g = doorRig(D), R = g.R, bw = R.bw;
-    const e = smooth(ratio), z = lerp(0.2, -0.08, e), p = R.P(z), f = R.floor(0.5, z);
-    // 화면에서의 가로 위치: 복도 안쪽에서 문 가운데로
-    const lx = D.w * lerp(g.isLeft ? 0.62 : 0.38, 0.5, e);
-    const rx = (g.ox + lx - bw.x * (1 - p)) / (bw.w * (1 - p) + g.VW * p);
-    return { x: D.x + lx, y: D.y + f[1] - g.oy, s: f[2] * (0.66 * g.VH / 430), rx, rz: z };
+    return { x: D.x + D.w / 2, y: D.y + D.h + 6 + ratio * 50, s: 0.84 + 0.46 * ratio * ratio };
   }
-  // 문 밖 복도의 한 점이 받는 빛, 그리고 문 앞 괴물이 받는 빛 (테스트와 조명 조정에 씁니다)
-  const doorLightAt = (D, x, y, z) => doorRig(D).LR.at(x, y, z);
-  // 문 앞 괴물이 받는 [왼쪽, 오른쪽] 빛. 문턱을 넘어설 만큼 다가오면 등 바로 아래라 환하게 드러납니다.
-  function doorSprite(D, sp) {
-    const l = doorRig(D).LR.sprite(sp.rx, Math.max(0.02, sp.rz), 0.45, 0.1), near = smooth((0.05 - sp.rz) / 0.1) * 0.96;
-    return [Math.max(l[0], near), Math.max(l[1], near)];
-  }
-  function doorLight(D, ratio) {
-    const l = doorSprite(D, doorSpot(D, ratio));
-    return (l[0] + l[1]) / 2;
-  }
+  // 문 앞 괴물이 받는 빛 (0~1). 처음에는 빛의 가장자리에 반쯤 묻혀 있다가, 다가올수록 환하게 드러납니다.
+  const doorLight = (D, ratio) => lerp(0.5, 1, smooth(ratio * 1.25));
   // 문 앞에 선 괴물. lit = 문 밖 조명을 켰는지 (끄면 어둠 속 실루엣과 눈만)
   function monsterAtDoor(c, id, D, ratio = 0, lit = true) {
     const sp = doorSpot(D, ratio);
     c.save(); c.beginPath(); c.rect(D.x, D.y, D.w, D.h); c.clip();
     const shake = ratio > 0.75 && !Save.data.reduceFlash ? (Math.random() - 0.5) * 3 : 0;
     if (lit) {
-      // 등에서 먼 쪽은 어둠에 묻힙니다
-      const l = doorSprite(D, sp);
+      const v = doorLight(D, ratio), l = [v, v];
       drawMonster(c, id, sp.x + shake, sp.y, sp.s, { kind: 'door', alive: true, body: true, light: l, eyes: eyeGlow(l) });
     } else drawMonster(c, id, sp.x + shake, sp.y, sp.s, { dark: true, alive: true, body: true });
     c.restore();
@@ -1689,6 +1655,6 @@ const PH = (() => {
   return {
     noise, noiseFrame, drawMonster, clearCache, ambience, officeBase, officeLive, lampLayer, officeDark, fan,
     litDoor, doorSpill, doorSpot, monsterAtDoor, shutter, camBase, camSpot, drawInCam, drawCove, drawRunner, drawJump, roomFlicker, roomSpot,
-    roomLight, doorLight, doorLightAt, shadowDepth, bakeList,
+    roomLight, doorLight, shadowDepth, bakeList,
   };
 })();

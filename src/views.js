@@ -44,7 +44,6 @@ const Office = (() => {
       const mx = G.mouse.x, edge = G.W * 0.22;
       let v = 0;
       if (mx < edge) v = -(1 - mx / edge); else if (mx > G.W - edge) v = (mx - (G.W - edge)) / edge;
-      if (G.keys.ArrowLeft) v = -1; if (G.keys.ArrowRight) v = 1;
       S.scrollX = Math.max(0, Math.min(CONFIG.officeWidth - G.W, S.scrollX + v * 900 * dt));
     }
     if ((S.lightL || S.lightR) && !S.powerOut) Sfx.loop('light'); else Sfx.stopLoop('light');
@@ -84,7 +83,7 @@ const Office = (() => {
       g.addColorStop(0, on && !off ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.2)'); g.addColorStop(0.5, 'rgba(255,255,255,0.03)'); g.addColorStop(1, 'rgba(0,0,0,0.38)');
       c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 20, 0, 7); c.fill();
       if (dis) { c.strokeStyle = '#000'; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 14, cy - 14); c.lineTo(cx + 14, cy + 14); c.stroke(); }
-      T(c, `${isDoor ? '문' : '조명'} [${b.key}]`, cx, b.y + b.h + 13, { size: 12, bold: true, align: 'center', color: off ? '#333' : '#b7b3a8' });
+      T(c, isDoor ? '문' : '조명', cx, b.y + b.h + 13, { size: 12, bold: true, align: 'center', color: off ? '#333' : '#b7b3a8' });
     }
   }
   // 켜진 버튼 램프의 빛 (어둠 위에 그려 어두운 문 옆에서도 또렷하게)

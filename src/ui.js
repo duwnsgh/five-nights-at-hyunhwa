@@ -2,7 +2,8 @@
 //  화면: 로딩 / 타이틀 / 게임 방법 / 커스텀 나이트 / 밤 시작 / 6AM / 게임 오버 / HUD / 일시정지
 // =====================================================================
 const UI = (() => {
-  const CAM_BAR = { x: 340, y: 672, w: 500, h: 38 };
+  // 카메라 바: 마우스를 올리기만 하면 카메라가 올라가거나 내려갑니다. 놓치지 않도록 크게 둡니다.
+  const CAM_BAR = { x: 330, y: 636, w: 500, h: 84 };
 
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // 공통 판: 어두운 유리판에 호박색 테두리
@@ -68,11 +69,6 @@ const UI = (() => {
     b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
     b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
     return b;
-  }
-  // Enter / Space: 전시 모드는 시작, 일반 모드는 이어하기(없으면 새 게임)
-  function titleDefault() {
-    const b = titleButtons();
-    (Save.data.maxNight > 1 && b[1] ? b[1] : b[0]).act();
   }
   // 낡아서 군데군데 벗겨진 인쇄 글자. 한 번 그려 두고 재사용합니다.
   let logoCv = null;
@@ -424,7 +420,7 @@ const UI = (() => {
     const b = CAM_BAR, hov = hit(b, G.mouse.x, G.mouse.y), up = G.S.camUp;
     panel(c, b.x, b.y, b.w, b.h, { fill: hov ? 'rgba(255,184,77,0.26)' : 'rgba(10,11,12,0.68)', line: hov ? THEME.amber : THEME.line, r: 4 });
     const a = up ? '▼' : '▲';
-    T(c, `${a}  ${up ? '카메라 내리기' : '카메라'}  ${a}`, b.x + b.w / 2, b.y + 26, { size: 17, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 2 });
+    T(c, `${a}   ${up ? '카메라 내리기' : '카메라'}   ${a}`, b.x + b.w / 2, b.y + b.h / 2 + 9, { size: 24, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 3 });
   }
   // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (소리를 못 듣는 환경 대비)
   function drawCues(c) {
@@ -482,7 +478,7 @@ const UI = (() => {
   }
 
   return {
-    CAM_BAR, hourOf, clockText, logo, rays, drawLoading, drawTitle, titleDefault, drawHelp, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
+    CAM_BAR, hourOf, clockText, logo, rays, drawLoading, drawTitle, drawHelp, drawCustom, drawIntro, drawWin, drawJumpscare, drawDead,
     drawPause, drawHUD, drawCamBar, drawCues, toast, tick, wantsPointer, click,
   };
 })();

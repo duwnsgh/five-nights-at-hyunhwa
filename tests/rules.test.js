@@ -275,10 +275,13 @@ test('전시 모드와 일반 모드는 1일차 난이도를 따로 쓴다', () 
   assert.equal(normal.startPlay(1).monsters.m1.ai, 1);
 });
 
-test('Enter 로 타이틀에서 시작할 수 있다', () => {
+test('타이틀은 키보드가 아니라 클릭으로 시작한다', () => {
   const g = boot();
   g.G.screen = 'title';
   g.key('Enter', 'Enter');
+  g.key('Space', ' ');
+  assert.equal(g.G.screen, 'title');
+  g.click(900, 500);
   assert.equal(g.G.screen, 'intro');
 });
 
@@ -355,14 +358,15 @@ test('카메라는 키보드로 옮겨 다닐 수 없다 (도면을 마우스로
   assert.equal(S.curCam, 'eastHall');
 });
 
-test('사무실 시선 방향키는 카메라를 보는 동안 사무실을 움직이지 않는다', () => {
+test('카메라 바는 넓어서 마우스를 올리기 쉽다', () => {
   const g = boot();
+  const b = g.UI.CAM_BAR;
+  assert.ok(b.h >= 70 && b.w >= 450, `바 크기 ${b.w}x${b.h}`);
+  assert.ok(b.y + b.h >= 715, '화면 맨 아래까지 닿음 (마우스를 끝까지 내리기만 하면 됨)');
   const S = g.startPlay(1);
-  S.camUp = true; S.camAnim = 1;
-  const x = S.scrollX;
-  g.keyDown('ArrowLeft', 'ArrowLeft');
-  g.step(0.3);
-  assert.equal(S.scrollX, x);
+  g.G.mouse = { x: 640, y: 300 }; g.step(0.1);
+  g.G.mouse = { x: b.x + b.w / 2, y: 718 }; g.step(0.1);
+  assert.equal(S.camUp, true);
 });
 
 test('음소거 설정은 저장되어 다음 실행에도 유지된다', () => {
