@@ -136,7 +136,7 @@ const PH = (() => {
     const P = u => { const z = 1 + (zMax - 1) * u; return (1 / z - 1 / zMax) / (1 - 1 / zMax); };
     const sc = p => lerp(bw.h / H, 1, p);
     return {
-      bw, W, H, P,
+      bw, W, H, P, zMax,
       floor(w, u) { const p = P(u); return [lerp(bw.x + w * bw.w, w * W, p), lerp(bw.y + bw.h, H, p), sc(p)]; },
       ceil(w, u) { const p = P(u); return [lerp(bw.x + w * bw.w, w * W, p), lerp(bw.y, 0, p), sc(p)]; },
       left(v, u) { const p = P(u); return [lerp(bw.x, 0, p), lerp(bw.y + v * bw.h, v * H, p), sc(p)]; },
@@ -290,14 +290,6 @@ const PH = (() => {
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill();
     c.restore();
   }
-  // 천장에 매달린 전등 (줄 + 갓 + 빛)
-  function pendant(c, x, y, col, spread = 330, len = 430) {
-    c.strokeStyle = '#0a0a0a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, y - 12); c.stroke();
-    poly(c, [[x - 12, y - 12], [x + 12, y - 12], [x + 30, y + 6], [x - 30, y + 6]], '#1c1e20');
-    c.fillStyle = '#fff0c8'; c.fillRect(x - 15, y + 5, 30, 3);
-    lightCone(c, x, y + 6, 50, spread, len, col, 0.17);
-    glowDot(c, x, y + 8, 90, col, 0.75);
-  }
   function framedPoster(c, x, y, w, h, bg, draw) {
     c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x + 6, y + 8, w, h);
     c.fillStyle = '#d8d0bc'; c.fillRect(x - 5, y - 5, w + 10, h + 10);
@@ -369,6 +361,8 @@ const PH = (() => {
     officeCache = null;
     for (const k in camCache) delete camCache[k];
     for (const k in litCache) delete litCache[k];
+    for (const k in shadeCache) delete shadeCache[k];
+    shadeN = 0;
   }
 
   // ----- 노이즈 ----- (몇 장을 미리 만들어 돌려 씁니다. 첫 사용 때 생성)
@@ -391,6 +385,227 @@ const PH = (() => {
     const f = noiseFrame(), ox = Math.random() * 60, oy = Math.random() * 40;
     c.save(); c.globalAlpha = Math.min(1, a); c.imageSmoothingEnabled = false;
     c.drawImage(f, ox, oy, NOISE_W - 60, NOISE_H - 40, 0, 0, 1280, 720); c.restore();
+  }
+
+  // =================================================================
+  //  조명: 빛이 닿는 곳만 보입니다
+  //
+  //  장면은 일단 전부 보이게 그린 뒤 그 위에 '어둠 판'을 덮습니다.
+  //  어둠 판은 검은 판에서 빛이 닿는 곳만 지워 낸 것입니다.
+  //  빛은 화면에 보이는 광원(전등, 모니터, 스포트라이트)에서만 나오고, 멀어질수록 약해지다 사라집니다.
+  //
+  //  CONFIG.graphics.darkness: 0 = 어둠 판 없음(전부 보임) … 1 = 빛이 닿지 않는 곳은 거의 검정
+  //  픽셀을 읽지 않고 그리기만 하므로 file:// 에서도 안전합니다.
+  // =================================================================
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
+  function shadowDepth() {
+    const g = CONFIG.graphics || {};
+    return clamp01(g.darkness == null ? 0.9 : g.darkness);
+  }
+  // 빛이 전혀 닿지 않는 곳에 남는 밝기. base = 그 장면에서 가장 어두울 때의 값
+  const ambientOf = base => 1 - shadowDepth() * (1 - base);
+
+  // ----- 빛 지도 -----
+  // 투명한 판에 빛을 흰색으로 더해 그립니다(겹치면 더 밝아짐). 다 그린 뒤 어둠 판으로 바꿉니다.
+  const LM_PAD = 24;   // 가장자리가 번지며 어두워지지 않도록 두는 여백(px)
+  function lightMap(W, H, res) {
+    const w = Math.ceil(W * res), h = Math.ceil(H * res);
+    const cv = mkCanvas(w + LM_PAD * 2, h + LM_PAD * 2), c = cv.getContext('2d');
+    c.translate(LM_PAD, LM_PAD); c.scale(res, res);
+    c.globalCompositeOperation = 'lighter';
+    const white = a => `rgba(255,255,255,${clamp01(a).toFixed(3)})`;
+    const M = {
+      w, h,
+      // 둥근 빛. core = 가운데에서 완전히 밝은 부분의 비율(0~1)
+      pool(x, y, rx, ry, a, core = 0) {
+        c.save(); c.translate(x, y); c.scale(1, ry / rx);
+        const g = c.createRadialGradient(0, 0, rx * core, 0, 0, rx);
+        for (const [t, k] of [[0, 1], [0.25, 0.8], [0.5, 0.46], [0.75, 0.15], [1, 0]]) g.addColorStop(t, white(a * k));
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill();
+        c.restore();
+        return M;
+      },
+      // 빛줄기: (x0,y0) 에서 폭 w0, 세기 a0 → (x1,y1) 에서 폭 w1, 세기 a1
+      beam(x0, y0, w0, x1, y1, w1, a0, a1) {
+        const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        const g = c.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, white(a0)); g.addColorStop(1, white(a1));
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(x0 + nx * w0 / 2, y0 + ny * w0 / 2); c.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2);
+        c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+        c.closePath(); c.fill();
+        return M;
+      },
+      // 네 점으로 된 칸 하나를 밝기 a 로 칠함
+      cell(pts, a) {
+        if (a <= 0.004) return;
+        c.fillStyle = white(a);
+        c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+        c.closePath(); c.fill();
+      },
+      // 빛 판 (blur = 번짐, 원래 좌표 기준 px). 여백을 포함한 크기입니다.
+      light(blur = 0) {
+        if (!(blur > 0)) return cv;
+        const b = mkCanvas(cv.width, cv.height), bx = b.getContext('2d');
+        bx.filter = `blur(${Math.max(1, blur * res).toFixed(1)}px)`;
+        bx.drawImage(cv, 0, 0);
+        bx.filter = 'none';
+        return b;
+      },
+      // 어둠 판. amb = 빛이 없는 곳에 남는 밝기
+      dark(amb, blur = 0) {
+        const d = mkCanvas(cv.width, cv.height), dx = d.getContext('2d');
+        dx.fillStyle = `rgba(0,0,0,${(1 - amb).toFixed(3)})`; dx.fillRect(0, 0, d.width, d.height);
+        dx.globalCompositeOperation = 'destination-out';
+        dx.drawImage(M.light(blur), 0, 0);
+        return { cv: d, draw(t) { t.drawImage(d, LM_PAD, LM_PAD, w, h, 0, 0, W, H); } };
+      },
+    };
+    return M;
+  }
+
+  // ----- 방 안의 광원 -----
+  // 좌표는 방 기준: x 0(왼쪽 벽)~1(오른쪽 벽), y 0(천장)~1(바닥), z 0(카메라 쪽)~1(안쪽 벽)
+  // o.deep = 방의 깊이 ÷ 너비, o.tall = 높이 ÷ 너비, o.ambient = 빛이 없는 곳의 밝기
+  // 광원 하나: { x, y, z, r, a, to, spread, soft }
+  //   r = 빛이 닿는 거리(방 너비 = 1),  a = 세기
+  //   to = [x, y, z] 를 향해 비춤(없으면 사방으로 퍼지는 전구),  spread = 퍼지는 각도(도),  soft = 가장자리 번짐(도)
+  function Lights(R, o) {
+    const deep = o.deep, tall = o.tall;
+    const list = (o.lights || []).map(l => {
+      if (!l.to) return l;
+      const ax = l.to[0] - l.x, ay = (l.to[1] - l.y) * tall, az = (l.to[2] - l.z) * deep, n = Math.hypot(ax, ay, az) || 1;
+      const sp = (l.spread == null ? 30 : l.spread) * Math.PI / 180, so = (l.soft == null ? 10 : l.soft) * Math.PI / 180;
+      return Object.assign({}, l, { aim: [ax / n, ay / n, az / n], c0: Math.cos(Math.min(Math.PI, sp + so)), c1: Math.cos(Math.max(0, sp - so)) });
+    });
+    const k = 1 - 1 / R.zMax;
+    // 화면에서 앞면(1)~안쪽 벽(0) 사이의 위치 p → 깊이 z
+    const uOf = p => (1 / (p * k + 1 / R.zMax) - 1) / (R.zMax - 1);
+    const amb = () => ambientOf(o.ambient == null ? 0.04 : o.ambient);
+    // 광원에서 직접 받는 빛 (0~1)
+    function at(x, y, z) {
+      let dark = 1;
+      for (const l of list) {
+        const dx = x - l.x, dy = (y - l.y) * tall, dz = (z - l.z) * deep, d2 = dx * dx + dy * dy + dz * dz, r2 = l.r * l.r;
+        if (d2 >= r2) continue;
+        let v = 1 - d2 / r2; v *= v;
+        if (l.aim) {
+          const d = Math.sqrt(d2) || 1e-6;
+          v *= smooth(((dx * l.aim[0] + dy * l.aim[1] + dz * l.aim[2]) / d - l.c0) / (l.c1 - l.c0));
+        }
+        dark *= 1 - Math.min(1, l.a * v);
+      }
+      return 1 - dark;
+    }
+    // 어둠 속 최소 밝기를 더한 최종 밝기
+    const lit = (x, y, z) => { const a = amb(); return a + (1 - a) * at(x, y, z); };
+    // 서 있는 인물의 [왼쪽, 오른쪽] 밝기. x, z = 발 위치, y = 가슴 높이
+    const sprite = (x, z, y = 0.45, hw = 0.09) => [lit(x - hw, y, z), lit(x + hw, y, z)];
+    // 화면의 발 위치(px) → 방 좌표 [x, z]. 화면 아래로 벗어난 발(카메라 바로 앞)도 계산됩니다.
+    function floorAt(sx, sy) {
+      const bw = R.bw, yb = bw.y + bw.h, p = Math.max(0.02, (sy - yb) / (R.H - yb));
+      return [(sx - bw.x * (1 - p)) / (bw.w * (1 - p) + R.W * p), uOf(p)];
+    }
+    // 방의 다섯 면(바닥, 천장, 양쪽 벽, 안쪽 벽)을 잘게 나눠 칸마다 밝기를 칠한 어둠 판
+    let darkCv = null, darkKey = -1;
+    function dark() {
+      const a = amb();
+      if (a >= 0.999) return null;
+      if (darkCv && darkKey === a) return darkCv;
+      const M = lightMap(R.W, R.H, 0.5), bw = R.bw;
+      const NP = 40, NA = 28, NV = 14, FRONT = 1.12;   // FRONT > 1: 화면 바깥(카메라 쪽)까지 칠해 가장자리가 자연스럽게
+      for (let i = 0; i < NP; i++) {
+        const u0 = uOf(FRONT - i * FRONT / NP), u1 = uOf(FRONT - (i + 1) * FRONT / NP), um = uOf(FRONT - (i + 0.5) * FRONT / NP);
+        for (let j = 0; j < NA; j++) {
+          const a0 = j / NA, a1 = (j + 1) / NA, am = (j + 0.5) / NA;
+          M.cell(quad(R.floor, a0, a1, u0, u1), at(am, 1, um));
+          M.cell(quad(R.ceil, a0, a1, u0, u1), at(am, 0, um));
+        }
+        for (let j = 0; j < NV; j++) {
+          const v0 = j / NV, v1 = (j + 1) / NV, vm = (j + 0.5) / NV;
+          M.cell(quad(R.left, v0, v1, u0, u1), at(0, vm, um));
+          M.cell(quad(R.right, v0, v1, u0, u1), at(1, vm, um));
+        }
+      }
+      for (let i = 0; i < NA; i++) for (let j = 0; j < NV; j++) {
+        const x0 = bw.x + bw.w * i / NA, x1 = bw.x + bw.w * (i + 1) / NA, y0 = bw.y + bw.h * j / NV, y1 = bw.y + bw.h * (j + 1) / NV;
+        M.cell([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], at((i + 0.5) / NA, (j + 0.5) / NV, 1));
+      }
+      darkKey = a;
+      return (darkCv = M.dark(a, o.blur == null ? 14 : o.blur));
+    }
+    // 방 그림 위에 어둠을 덮습니다. except = 덮지 않을 사각형 (실시간으로 그리는 부분은 그릴 때 따로 덮음)
+    function paint(c, except) {
+      const d = dark();
+      if (!d) return;
+      c.save();
+      if (except) { c.beginPath(); c.rect(0, 0, R.W, R.H); c.rect(except.x, except.y, except.w, except.h); c.clip('evenodd'); }
+      d.draw(c);
+      c.restore();
+    }
+    return { at, lit, sprite, floorAt, dark, paint };
+  }
+  // 어두운 곳에 선 인물은 눈만 빛납니다. l = [왼쪽, 오른쪽] 밝기 → 눈빛 세기(0~1)
+  const eyeGlow = l => smooth((0.4 - (l[0] + l[1]) / 2) / 0.28);
+  // 방 좌표의 한 점 → 화면 좌표 [x, y, 크기 비율]
+  function P3(R, x, y, z) { const a = R.ceil(x, z), b = R.floor(x, z); return [a[0], lerp(a[1], b[1], y), a[2]]; }
+
+  // ----- 광원을 그리는 도구 -----
+  // 비스듬한 빛줄기(스포트라이트). 어둠 판을 덮은 뒤에 그려야 공기 중의 빛처럼 보입니다. col 은 'r,g,b'
+  function lightBeam(c, x0, y0, w0, x1, y1, w1, col, a) {
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    c.filter = 'blur(10px)';
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.7, `rgba(${col},${a * 0.4})`); g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x0 + nx * w0 / 2, y0 + ny * w0 / 2); c.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2);
+    c.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); c.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+    c.closePath(); c.fill();
+    c.restore();
+  }
+  // 천장에 매달린 갓 전등의 몸체 (어둠 판을 덮기 전에 그림). l = 광원
+  function lampBody(c, R, l) {
+    const top = R.ceil(l.x, l.z), p = P3(R, l.x, l.y, l.z), s = Math.max(0.25, p[2]);
+    c.strokeStyle = '#0a0a0a'; c.lineWidth = Math.max(1, 2 * s);
+    c.beginPath(); c.moveTo(top[0], top[1]); c.lineTo(p[0], p[1] - 14 * s); c.stroke();
+    poly(c, [[p[0] - 13 * s, p[1] - 14 * s], [p[0] + 13 * s, p[1] - 14 * s], [p[0] + 32 * s, p[1] + 5 * s], [p[0] - 32 * s, p[1] + 5 * s]], '#1c1e20');
+  }
+  // 켜진 전등의 불빛: 전구, 아래로 퍼지는 빛, 바닥에 비친 빛 (어둠 판을 덮은 뒤에 그림)
+  function lampGlow(c, R, l, col, o = {}) {
+    const p = P3(R, l.x, l.y, l.z), f = R.floor(l.x, l.z), s = Math.max(0.25, p[2]);
+    c.fillStyle = `rgb(${col})`; c.fillRect(p[0] - 16 * s, p[1] + 3 * s, 32 * s, Math.max(2, 3 * s));
+    lightCone(c, p[0], p[1] + 5 * s, 44 * s, (o.spread || 520) * s, f[1] - p[1], col, o.cone == null ? 0.13 : o.cone);
+    glowDot(c, p[0], p[1] + 6 * s, (o.glow || 100) * s + 12, col, 0.8);
+    floorShine(c, f[0], f[1], (o.shine || 300) * s, (o.shine || 300) * s * 0.18, col, o.shineA == null ? 0.2 : o.shineA);
+  }
+  // 인물을 덮을 어둠 층: 왼쪽은 aL, 오른쪽은 aR 만큼 어둡게 (빛을 한쪽에서만 받을 때)
+  const shadeCache = {};
+  let shadeN = 0;
+  function shadeLayer(id, aL, aR) {
+    const q = v => Math.round(clamp01(v) * 16) / 16;
+    aL = q(aL); aR = q(aR);
+    if (aL <= 0 && aR <= 0) return null;
+    const key = id + ':' + aL + ':' + aR;
+    if (shadeCache[key]) return shadeCache[key];
+    const dk = variant(id, 'dark');
+    if (!dk) return null;
+    if (shadeN >= 24) { for (const n in shadeCache) delete shadeCache[n]; shadeN = 0; }
+    const sc = Math.min(1, 480 / Math.max(dk.width, dk.height));
+    const w = Math.max(1, Math.round(dk.width * sc)), h = Math.max(1, Math.round(dk.height * sc));
+    const cv = mkCanvas(w, h), x = cv.getContext('2d');
+    x.drawImage(dk, 0, 0, w, h);
+    x.globalCompositeOperation = 'destination-in';
+    const g = x.createLinearGradient(w * 0.22, 0, w * 0.78, 0);
+    g.addColorStop(0, `rgba(0,0,0,${aL})`); g.addColorStop(1, `rgba(0,0,0,${aR})`);
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    shadeCache[key] = cv; shadeN++;
+    return cv;
   }
 
   // =================================================================
@@ -443,6 +658,7 @@ const PH = (() => {
     return cv;
   }
   // o: kind(색 입힌 종류), dark(어둠 속 실루엣 + 눈), alive(숨쉬기), body(상반신 사진 아래 몸통), filter, alpha, glow, label
+  //    light([왼쪽, 오른쪽] 받는 빛 0~1: 모자란 만큼 어둠에 묻힘), eyes(눈빛 세기 0~1)
   function drawMonster(c, id, x, y, s, o = {}) {
     const kind = o.dark ? 'dark' : o.kind;
     const img = kind ? variant(id, kind) : spriteImg(id);
@@ -481,10 +697,24 @@ const PH = (() => {
     if (o.filter && !kind) c.filter = o.filter;
     c.drawImage(img, -w / 2, top, w, h);
     c.filter = 'none';
-    if ((o.dark || o.glow) && d.eyes) {
+    // 받는 빛만큼만 보입니다: 어둠 속 실루엣을 모자란 빛만큼 겹쳐 그림 (좌우 밝기가 다르면 한쪽만 드러남)
+    if (o.light && kind && kind !== 'dark') {
+      const aL = 1 - o.light[0], aR = 1 - o.light[1], base = c.globalAlpha;
+      if (Math.abs(aL - aR) < 0.08) {
+        const a = clamp01((aL + aR) / 2), dk = a > 0.02 && variant(id, 'dark');
+        if (dk) { c.globalAlpha = base * a; c.drawImage(dk, -w / 2, top, w, h); c.globalAlpha = base; }
+      } else {
+        const sh = shadeLayer(id, aL, aR);
+        if (sh) c.drawImage(sh, -w / 2, top, w, h);
+      }
+    }
+    const eyes = (o.dark || o.glow) ? 1 : (o.eyes || 0);
+    if (eyes > 0.03 && d.eyes) {
+      const base = c.globalAlpha;
+      c.globalAlpha = base * Math.min(1, eyes);
       c.shadowColor = '#fff'; c.shadowBlur = 16; c.fillStyle = '#fff';
       for (const e of d.eyes) { c.beginPath(); c.arc(-w / 2 + e[0] / img.width * w, top + e[1] / img.height * h, 4.5, 0, 7); c.fill(); }
-      c.shadowBlur = 0;
+      c.shadowBlur = 0; c.globalAlpha = base;
     }
     if (o.label) T(c, MONSTERS[id].name, 0, 36, { size: 24, bold: true, align: 'center' });
     c.restore();
@@ -766,62 +996,105 @@ const PH = (() => {
     for (let i = 0; i < 6; i++) { const t = i * Math.PI / 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(t) * 32, Math.sin(t) * 32); c.stroke(); }
     c.restore();
   }
-  // 불 켜진 문 밖.
-  // 문은 복도 옆면으로 나 있어서, 문 밖으로는 복도 맞은편 벽이 바로 보입니다.
-  // 복도는 좌우로 이어지지만 문 위의 등 하나가 문 앞만 비추므로 양옆은 어둠에 잠깁니다.
+  // ----- 사무실의 빛 -----
+  // 책상 위 전등(흔들림), 모니터와 버튼 램프(고정), 문 밖 조명이 사무실로 새어 든 빛을 따로 만들어 두고
+  // 매 프레임 작은 판에서 합칩니다. 작은 판이라 느린 컴퓨터에서도 부담이 없습니다.
+  // 사무실 양 끝의 문 쪽은 전등 빛이 닿지 않아 어둠에 잠깁니다.
+  const OFFICE_RES = 0.25;
+  let officeLights = null, officeDarkCv = null, officeDarkX = null;
+  function officeLightMaps() {
+    if (officeLights) return officeLights;
+    const W = CONFIG.officeWidth, mk = () => lightMap(W, 720, OFFICE_RES);
+    // 책상 위 전등: 아래로 퍼지는 빛 + 책상과 바닥 + 뒷벽에 번진 빛
+    const lamp = mk();
+    lamp.beam(800, 140, 90, 800, 730, 1180, 0.9, 0.4);
+    lamp.pool(800, 600, 620, 205, 0.72);
+    lamp.pool(800, 300, 420, 290, 0.66);
+    // 모니터 불빛과 문 버튼의 램프
+    const fixed = mk();
+    for (const [mx, mw] of CRTS) fixed.pool(mx + mw / 2, 455 - mw * 0.4, mw, mw * 0.8, 0.5);
+    for (const k in CONFIG.buttons) { const b = CONFIG.buttons[k]; fixed.pool(b.x + b.w / 2, b.y + b.h / 2, 92, 92, 0.42); }
+    // 문 밖 조명을 켰을 때 사무실로 새어 드는 빛: 문틀 둘레와 문 앞 바닥
+    const spill = {};
+    for (const side of ['left', 'right']) {
+      const D = CONFIG.doors[side], cx = D.x + D.w / 2, m = mk(), dir = side === 'left' ? 1 : -1;
+      m.pool(cx, D.y + D.h * 0.52, D.w * 1.15, D.h * 0.78, 0.5);
+      m.beam(cx, D.y + D.h - 6, D.w + 24, cx + dir * 120, 735, 540, 0.72, 0.28);
+      spill[side] = m.light(44);
+    }
+    officeLights = { lamp: lamp.light(40), fixed: fixed.light(22), spill, w: lamp.w, h: lamp.h };
+    return officeLights;
+  }
+  // 사무실 그림 위에 어둠을 덮습니다 (사무실 좌표 그대로 호출).
+  // spill = { left, right }: 문 밖 조명이 새어 드는 정도(0~1)
+  function officeDark(c, S, spill) {
+    const amb = ambientOf(0.07);
+    if (amb >= 0.999 || S.powerOut) return;     // 정전 때는 달빛 연출이 따로 있습니다
+    const L = officeLightMaps(), cw = L.lamp.width, ch = L.lamp.height;
+    if (!officeDarkCv || officeDarkCv.width !== cw) { officeDarkCv = mkCanvas(cw, ch); officeDarkX = officeDarkCv.getContext('2d'); }
+    const x = officeDarkX;
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    x.clearRect(0, 0, cw, ch);
+    x.fillStyle = `rgba(0,0,0,${(1 - amb).toFixed(3)})`; x.fillRect(0, 0, cw, ch);
+    x.globalCompositeOperation = 'destination-out';
+    // 전등은 살짝 흔들리고, 전력이 떨어지면 빛이 약해집니다
+    const sway = Math.sin(G.t * 0.7) * 0.012 + Math.sin(G.t * 1.9) * 0.003;
+    x.globalAlpha = 0.72 + 0.28 * Math.min(1, Math.max(0, S.power) / 40);
+    x.drawImage(L.lamp, sway * 460 * OFFICE_RES, 0);
+    x.globalAlpha = 1;
+    x.drawImage(L.fixed, 0, 0);
+    for (const side of ['left', 'right']) {
+      const a = spill ? spill[side] : 0;
+      if (a > 0.01) { x.globalAlpha = Math.min(1, a); x.drawImage(L.spill[side], 0, 0); }
+    }
+    x.globalAlpha = 1;
+    c.drawImage(officeDarkCv, LM_PAD, LM_PAD, L.w, L.h, 0, 0, CONFIG.officeWidth, 720);
+  }
+
+  // ----- 문 밖 복도 -----
+  // 문은 복도가 시작되는 곳에 나 있고, 복도는 사무실 뒤편(화면 가운데 쪽)으로 멀어집니다.
+  // 문 바로 위의 등 하나가 문 앞만 비추므로, 멀어질수록 어두워지다 완전히 어둠에 잠깁니다.
+  const doorRigs = {};
+  function doorRig(D) {
+    const key = D.x;
+    if (doorRigs[key]) return doorRigs[key];
+    const isLeft = D.x < CONFIG.officeWidth / 2;
+    const VW = D.w * 2.1, VH = D.h * 1.12;                                // 복도 단면: 문보다 넓고 조금 높음
+    const ox = isLeft ? D.w * 0.75 : VW - D.w * 1.75, oy = D.h * 0.12;    // 그 안에서 문이 차지하는 자리
+    const bwW = VW * 0.2, bwX = isLeft ? VW * 0.92 : VW * 0.08 - bwW;     // 소실점은 사무실 가운데 쪽
+    const R = Room({ x: bwX, y: VH * 0.37, w: bwW, h: VH * 0.24 }, VW, VH, 6);
+    const doorX = (ox + D.w / 2) / VW;
+    const LR = Lights(R, { deep: 6.5, tall: VH / VW, ambient: 0.02, blur: 10, lights: [
+      { x: doorX, y: 0.07, z: 0.015, r: 2.1, a: 1.25, to: [doorX, 1, 0.05], spread: 76, soft: 26 },
+    ] });
+    return (doorRigs[key] = { R, LR, VW, VH, ox, oy, isLeft, doorX });
+  }
   const litCache = {};
   function doorScene(D) {
     const key = D.x;
     if (litCache[key]) return litCache[key];
-    const W = D.w, H = D.h, { cv, c: x } = bakeCanvas(W, H), rnd = rng('lit' + key);
-    const isLeft = D.x < 800, floorY = H * 0.71, bandY = H * 0.45;
-    // 맞은편 벽
-    let g = x.createLinearGradient(0, 0, 0, floorY);
-    g.addColorStop(0, '#454033'); g.addColorStop(1, '#5a5444');
-    x.fillStyle = g; x.fillRect(0, 0, W, floorY);
-    speckle(x, rnd, 0, 0, W, bandY, 500, 0.08);
-    // 허리 아래 타일과 띠
-    const rows = 3, th = (floorY - bandY) / rows, tw = th * 1.05, off = isLeft ? -14 : -30;
-    for (let r = 0; r < rows; r++) for (let j = 0; j * tw + off < W; j++) {
-      x.fillStyle = (r + j) % 2 ? '#6a6350' : '#2e2a22';
-      x.fillRect(off + j * tw, bandY + r * th, tw + 0.5, th + 0.5);
-      x.fillStyle = `rgba(0,0,0,${((r * 73 + j * 151) % 11) / 11 * 0.18})`;
-      x.fillRect(off + j * tw, bandY + r * th, tw + 0.5, th + 0.5);
-      x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 1; x.strokeRect(off + j * tw, bandY + r * th, tw, th);
-    }
-    x.fillStyle = '#7a2a22'; x.fillRect(0, bandY - H * 0.022, W, H * 0.022);
-    // 천장 가까이 지나가는 배관
-    x.fillStyle = '#2b2b2a'; x.fillRect(0, H * 0.035, W, 9);
-    x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, H * 0.035 + 1, W, 2);
-    x.fillStyle = '#1c1c1c'; x.fillRect(W * (isLeft ? 0.3 : 0.66), H * 0.035 - 3, 8, 15);
-    // 문틀에 반쯤 가려진 포스터
-    const pw = W * 0.46, ph = H * 0.25, px = isLeft ? W * 0.68 : W * 0.32 - pw;
-    photoPoster(x, px, H * 0.12, pw, ph, Assets.poster(isLeft ? 1 : 2), '#3a5070');
-    // 바닥: 소실점을 향해 모이는 타일
-    const vpY = H * 0.3, k = (floorY - vpY) / (H - vpY);
-    const floor = (w, u) => {
-      const xf = lerp(-W * 0.5, W * 1.5, w), s = lerp(1, k, u);
-      return [W / 2 + (xf - W / 2) * s, lerp(H, floorY, 1 - Math.pow(1 - u, 1.6)), s];
-    };
-    checker(x, floor, 8, 3, '#6d6656', '#2f2b24');
-    // 벽과 바닥이 만나는 곳의 그림자와 걸레받이
-    x.fillStyle = '#1b1814'; x.fillRect(0, floorY - 7, W, 7);
-    g = x.createLinearGradient(0, floorY - 40, 0, floorY + 26);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(0, floorY - 40, W, 66);
-    grime(x, rnd, W, H, 14);
-    // 문 위의 등 하나: 문 앞만 비추고 금방 어두워짐
-    lightCone(x, W / 2, -10, 40, W * 1.1, H * 0.9, '255,228,170', 0.2);
-    floorShine(x, W / 2, H * 0.86, W * 0.42, H * 0.07, '255,226,170', 0.22);
-    lightPool(x, W, H, W / 2, H * 0.34, H * 0.62, 0.93);
-    // 복도가 이어지는 쪽은 더 깊은 어둠
-    const far = isLeft ? 0 : W, near = isLeft ? W : 0;
-    g = x.createLinearGradient(far, 0, lerp(far, near, 0.55), 0);
-    g.addColorStop(0, 'rgba(0,0,0,0.92)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    g = x.createLinearGradient(near, 0, lerp(near, far, 0.3), 0);
-    g.addColorStop(0, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const g = doorRig(D), R = g.R, W = D.w, H = D.h, { cv, c: x } = bakeCanvas(W, H), rnd = rng('lit' + key);
+    const near = g.isLeft ? R.left : R.right;     // 문에서 보이는 쪽 벽
+    x.save();
+    x.beginPath(); x.rect(0, 0, W, H); x.clip();
+    x.translate(-g.ox, -g.oy);
+    shell(x, R, { ceil: '#1b1c20', wall: '#4b5663', tileA: '#b4ae9d', tileB: '#232428', stripe: '#8c2727', floorA: '#6b665c', floorB: '#262624' },
+      { floorCols: 7, floorRows: 16, bandRows: 16, ceilRows: 10 });
+    // 벽을 따라 멀어지는 배관
+    poly(x, quad(near, 0.07, 0.1, 0, 1), '#22242a');
+    poly(x, quad(near, 0.07, 0.078, 0, 1), 'rgba(255,255,255,0.16)');
+    // 문 가까이의 포스터(빛이 닿음)와 더 안쪽의 포스터, 옆 복도 입구(빛이 거의 닿지 않음)
+    sidePoster(x, near, 0.2, 0.52, 0.1, 0.19, '#3a5070', Assets.poster(g.isLeft ? 1 : 2), g.isLeft);
+    sidePoster(x, near, 0.22, 0.52, 0.33, 0.41, '#6a3040', Assets.poster(g.isLeft ? 3 : 0), g.isLeft);
+    poly(x, quad(near, 0.14, 1, 0.5, 0.58), '#050506');
+    grime(x, rnd, g.VW, g.VH, 16);
+    // 빛이 닿는 곳만 남김
+    g.LR.paint(x);
+    // 문 위 등에서 내려오는 빛
+    const fp = R.floor(g.doorX, 0.03);
+    lightCone(x, fp[0], g.oy - 14, 50, D.w * 1.5, D.h * 0.95, '255,226,170', 0.15);
+    floorShine(x, fp[0], fp[1] - 6, D.w * 0.62, D.h * 0.07, '255,226,170', 0.2);
+    x.restore();
     return (litCache[key] = cv);
   }
   function litDoor(c, D) {
@@ -846,13 +1119,37 @@ const PH = (() => {
     c.fillStyle = g; c.fillRect(cx - 380, cy - 380, 760, 760);
     c.restore();
   }
-  // ratio: 얼마나 기다렸는지(0~1). 오래 기다릴수록 문으로 다가옵니다.
+  // 문 앞 괴물의 자리. ratio = 얼마나 기다렸는지(0~1)
+  // 처음에는 복도 안쪽, 빛이 겨우 닿는 곳에 서 있다가 기다릴수록 문 쪽으로 다가옵니다.
+  function doorSpot(D, ratio) {
+    const g = doorRig(D), R = g.R, bw = R.bw;
+    const e = smooth(ratio), z = lerp(0.2, -0.08, e), p = R.P(z), f = R.floor(0.5, z);
+    // 화면에서의 가로 위치: 복도 안쪽에서 문 가운데로
+    const lx = D.w * lerp(g.isLeft ? 0.62 : 0.38, 0.5, e);
+    const rx = (g.ox + lx - bw.x * (1 - p)) / (bw.w * (1 - p) + g.VW * p);
+    return { x: D.x + lx, y: D.y + f[1] - g.oy, s: f[2] * (0.66 * g.VH / 430), rx, rz: z };
+  }
+  // 문 밖 복도의 한 점이 받는 빛, 그리고 문 앞 괴물이 받는 빛 (테스트와 조명 조정에 씁니다)
+  const doorLightAt = (D, x, y, z) => doorRig(D).LR.at(x, y, z);
+  // 문 앞 괴물이 받는 [왼쪽, 오른쪽] 빛. 문턱을 넘어설 만큼 다가오면 등 바로 아래라 환하게 드러납니다.
+  function doorSprite(D, sp) {
+    const l = doorRig(D).LR.sprite(sp.rx, Math.max(0.02, sp.rz), 0.45, 0.1), near = smooth((0.05 - sp.rz) / 0.1) * 0.96;
+    return [Math.max(l[0], near), Math.max(l[1], near)];
+  }
+  function doorLight(D, ratio) {
+    const l = doorSprite(D, doorSpot(D, ratio));
+    return (l[0] + l[1]) / 2;
+  }
+  // 문 앞에 선 괴물. lit = 문 밖 조명을 켰는지 (끄면 어둠 속 실루엣과 눈만)
   function monsterAtDoor(c, id, D, ratio = 0, lit = true) {
+    const sp = doorSpot(D, ratio);
     c.save(); c.beginPath(); c.rect(D.x, D.y, D.w, D.h); c.clip();
-    const s = 0.84 + 0.46 * ratio * ratio;
     const shake = ratio > 0.75 && !Save.data.reduceFlash ? (Math.random() - 0.5) * 3 : 0;
-    drawMonster(c, id, D.x + D.w / 2 + shake, D.y + D.h + 6 + ratio * 50, s,
-      lit ? { kind: 'door', alive: true, body: true } : { dark: true, alive: true, body: true });
+    if (lit) {
+      // 등에서 먼 쪽은 어둠에 묻힙니다
+      const l = doorSprite(D, sp);
+      drawMonster(c, id, sp.x + shake, sp.y, sp.s, { kind: 'door', alive: true, body: true, light: l, eyes: eyeGlow(l) });
+    } else drawMonster(c, id, sp.x + shake, sp.y, sp.s, { dark: true, alive: true, body: true });
     c.restore();
   }
   function shutter(c, D, off, litBehind) {
@@ -880,11 +1177,13 @@ const PH = (() => {
   // =================================================================
   //  CCTV 방
   // =================================================================
+  // 벽과 바닥의 원래 색입니다. 어둡게 보이는 것은 색 때문이 아니라 빛이 닿지 않아서여야 하므로,
+  // 색 자체는 밝게 두고 어둠은 조명(RIGS)이 만듭니다.
   const PAL = {
-    diner: { ceil: '#17181b', wall: '#2c323e', backWall: '#303644', tileA: '#a8a294', tileB: '#1d1d20', stripe: '#8a2222', floorA: '#45423c', floorB: '#191918' },
-    stage: { ceil: '#120f13', wall: '#2a1f2b', backWall: '#2a1f2b', tileA: '#3a2a3e', tileB: '#1a121c', stripe: '#9a7a20', floorA: '#423d37', floorB: '#151514' },
-    back: { ceil: '#121315', wall: '#2e3236', tileA: '#3d4247', tileB: '#232629', stripe: '#3e3e3e', floorA: '#34332f', floorB: '#1f1e1c' },
-    hallway: { ceil: '#15161a', wall: '#2c3540', tileA: '#9a9485', tileB: '#1b1c1f', stripe: '#7a2020', floorA: '#423f39', floorB: '#181817' },
+    diner: { ceil: '#202226', wall: '#434b5c', backWall: '#485066', tileA: '#c2bcab', tileB: '#26262a', stripe: '#9c2a2a', floorA: '#6b665c', floorB: '#262624' },
+    stage: { ceil: '#19151b', wall: '#3d2d3f', backWall: '#3d2d3f', tileA: '#54405a', tileB: '#241a27', stripe: '#b08c28', floorA: '#655e54', floorB: '#201f1e' },
+    back: { ceil: '#1a1b1e', wall: '#474d53', tileA: '#5a6168', tileB: '#33373b', stripe: '#555555', floorA: '#55534c', floorB: '#2d2c29' },
+    hallway: { ceil: '#1e2025', wall: '#465362', tileA: '#b8b2a1', tileB: '#25262a', stripe: '#8f2828', floorA: '#6a655b', floorB: '#252523' },
     rest: { ceil: '#17191c', wall: '#7b8185', backWall: '#7b8185', tileA: '#949ca0', tileB: '#6c7478', stripe: '#3a6a8a', floorA: '#61666a', floorB: '#36393c' },
   };
   function tables(c, R, rows, rnd) {
@@ -918,14 +1217,90 @@ const PH = (() => {
       c.fillStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(x - 11, yy); c.lineTo(x + 11, yy); c.lineTo(x, yy + 22); c.fill();
     }
   }
+
+  // ----- 방마다의 원근과 광원 -----
+  // 좌표는 방 기준: x 0(왼쪽 벽)~1(오른쪽 벽), y 0(천장)~1(바닥), z 0(카메라 쪽)~1(안쪽 벽)
+  //   lights  그 방에 켜져 있는 등. 등이 닿지 않는 곳은 어둠에 잠깁니다. (r = 닿는 거리, a = 세기)
+  //   spots   괴물이 서는 자리 [x, z]
+  //   near    카메라 바로 앞에 설 때의 화면 위치 [x, y, 크기]
+  //   up      바닥보다 높은 곳(무대 단상)에 설 때의 높이(px),  eyeY = 그때 빛을 재는 높이
+  //   flicker 등이 가끔 깜빡이는 방 (숫자는 방마다 박자가 다르게 하는 값)
+  const EYE = 0.8;       // 카메라에서 화면 앞면까지의 거리 (방 너비 = 1). 방의 깊이 = (zMax - 1) × EYE
+  const PERSON = 1.1;    // 인물 크기
+  // 갓을 쓴 전등: 아래로 넓게 퍼지고 천장은 비추지 않습니다
+  const lampDown = (x, y, z, r, a) => ({ x, y, z, r, a, to: [x, 1, z], spread: 78, soft: 26 });
+  // 스포트라이트: to 를 향해 좁게 비춥니다
+  const spot = (x, y, z, to, r, a, spread = 14, soft = 7) => ({ x, y, z, r, a, to, spread, soft });
+  const HALL_BW = { x: 548, y: 236, w: 184, h: 184 }, CORNER_BW = { x: 110, y: 40, w: 1060, h: 580 };
+  const COVE_BOX = { x: 340, y: 110, w: 600, h: 524 };   // 커튼 무대의 틀 (커튼은 실시간으로 그립니다)
+  const RIGS = {
+    // 메인 무대: 스포트라이트 두 개가 무대만 비춥니다. 객석은 어둠.
+    stage: { bw: { x: 220, y: 90, w: 840, h: 420 }, zMax: 4, ambient: 0.035, up: 110, eyeY: 0.3,
+      lights: [
+        spot(0.3, 0.02, 0.3, [0.34, 0.8, 0.82], 3.6, 0.95),
+        spot(0.72, 0.02, 0.3, [0.67, 0.8, 0.82], 3.6, 0.9),
+        { x: 0.5, y: 0.15, z: 0.98, r: 0.42, a: 0.55 },            // 간판 전구
+      ],
+      spots: { m1: [0.2, 0.66], m4: [0.44, 0.7], m2: [0.68, 0.66] } },
+    // 식당 홀: 식탁 위 전등 셋 중 가운데 하나만 켜져 있습니다.
+    hall: { bw: { x: 260, y: 130, w: 760, h: 330 }, zMax: 5, ambient: 0.035,
+      lights: [
+        lampDown(0.5, 0.28, 0.5, 0.72, 1.5),
+        { x: 0.5, y: 0.1, z: 0.985, r: 0.32, a: 0.75 },            // 간판 위 작은 등
+      ],
+      spots: { m1: [0.3, 0.4], m2: [0.66, 0.56], m4: [0.45, 0.1] } },
+    // 커튼 무대: 스포트라이트 하나가 커튼만 비춥니다.
+    cove: { bw: { x: 200, y: 80, w: 880, h: 470 }, zMax: 3, ambient: 0.03,
+      lights: [spot(0.5, 0.02, 0.15, [0.5, 0.56, 1], 3.6, 0.95, 12, 5)] },
+    // 백스테이지: 줄에 매달린 알전구 하나.
+    backstage: { bw: { x: 180, y: 70, w: 920, h: 470 }, zMax: 3, ambient: 0.035,
+      lights: [{ x: 0.5, y: 0.22, z: 0.72, r: 0.78, a: 1.35 }],
+      spots: { m1: [0.6, 0.42] } },
+    // 창고: 가운데 전등 하나. 선반 양 끝과 구석은 어둠.
+    storage: { bw: { x: 230, y: 100, w: 820, h: 430 }, zMax: 3.5, ambient: 0.035,
+      lights: [lampDown(0.5, 0.14, 0.6, 1.1, 1.4)],
+      spots: { m1: [0.24, 0.42] } },
+    // 서쪽 복도: 카메라 가까운 등 하나만 켜져 있고, 그 너머는 보이지 않습니다.
+    westHall: { bw: HALL_BW, zMax: 12, ambient: 0.03, flicker: 1, panels: [0.2, 0.5, 0.8],
+      lights: [lampDown(0.5, 0.04, 0.2, 1.3, 1.3)],
+      spots: { m1: [0.36, 0.22] } },
+    // 동쪽 복도: 켜진 등이 더 멀리 있어 앞쪽이 어둡습니다.
+    eastHall: { bw: HALL_BW, zMax: 12, ambient: 0.03, panels: [0.06, 0.32, 0.6, 0.86],
+      lights: [lampDown(0.5, 0.04, 0.32, 1.5, 1.25)],
+      spots: { m2: [0.62, 0.34], m4: [0.4, 0.1] } },
+    // 복도 끝: 천장 등이 한쪽 귀퉁이에만 있어 반대쪽 벽은 어둡습니다.
+    westCorner: { bw: CORNER_BW, zMax: 1.6, ambient: 0.035,
+      lights: [lampDown(0.3, 0.04, 0.35, 0.7, 1.4)],
+      near: { m1: [256, 780, 1.35] } },
+    eastCorner: { bw: CORNER_BW, zMax: 1.6, ambient: 0.035,
+      lights: [lampDown(0.7, 0.04, 0.35, 0.7, 1.4)],
+      near: { m2: [768, 780, 1.35], m4: [512, 780, 1.35] } },
+    // 화장실: 형광등 둘 중 오른쪽 하나만 살아 있습니다.
+    restroom: { bw: { x: 200, y: 80, w: 880, h: 460 }, zMax: 3, ambient: 0.035, flicker: 2,
+      lights: [lampDown(0.73, 0.03, 0.61, 0.86, 1.35)],
+      spots: { m2: [0.62, 0.5], m4: [0.3, 0.34] } },
+    default: { bw: { x: 240, y: 110, w: 800, h: 400 }, zMax: 4, ambient: 0.05,
+      lights: [lampDown(0.5, 0.12, 0.5, 1.2, 1.3)] },
+  };
+  const rigCache = {};
+  function roomRig(room) {
+    if (!rigCache[room]) {
+      const def = RIGS[room] || RIGS.default, R = Room(def.bw, 1280, 720, def.zMax);
+      rigCache[room] = { R, def, LR: Lights(R, { deep: (def.zMax - 1) * EYE, tall: 720 / 1280, ambient: def.ambient, lights: def.lights }) };
+    }
+    return rigCache[room];
+  }
+  // 방의 한 점이 광원에서 받는 빛 (0~1). 테스트와 조명 조정에 씁니다.
+  const roomLight = (room, x, y, z) => roomRig(room).LR.at(x, y, z);
+
+  // 방 그리기: ① 벽과 물건을 전부 보이게 그리고 ② 어둠 판을 덮은 뒤 ③ 불빛(전구, 빛줄기)을 그 위에 그립니다
   function drawRoomArt(c, room) {
-    const W = 1280, H = 720, rnd = rng(room);
-    let R;
+    const W = 1280, H = 720, rnd = rng(room), rig = roomRig(room), R = rig.R, def = rig.def, bw = R.bw;
+    const p3 = (x, y, z) => P3(R, x, y, z);
+    let glow = null, except = null;
     switch (room) {
       case 'stage': {
-        R = Room({ x: 220, y: 90, w: 840, h: 420 }, W, H, 4);
         shell(c, R, PAL.stage);
-        const bw = R.bw;
         // 벨벳 커튼 배경
         for (let x = bw.x; x < bw.x + bw.w; x += 28) {
           const g = c.createLinearGradient(x, 0, x + 28, 0);
@@ -941,7 +1316,7 @@ const PH = (() => {
         for (let i = 0; i < 14; i++) { const x = 482 + i * 24; c.fillStyle = i % 2 ? '#ffe9a0' : '#ffb84a'; c.beginPath(); c.arc(x, 128, 4, 0, 7); c.arc(x, 182, 4, 0, 7); c.fill(); }
         star(c, 420, 155, 26, '#d8a830'); star(c, 860, 155, 26, '#d8a830');
         // 무대 단상
-        const uF = 0.6, sh = 110;
+        const uF = 0.6, sh = def.up;
         const a = up(R.floor(0.04, uF), sh), b = up(R.floor(0.96, uF), sh), fa = R.floor(0.04, uF), fb = R.floor(0.96, uF);
         poly(c, [up(R.back(0.04, 1), sh), up(R.back(0.96, 1), sh), b, a], '#7a5a3a');
         c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 2;
@@ -950,14 +1325,21 @@ const PH = (() => {
         for (let i = 0; i < 18; i++) { const x = lerp(a[0], b[0], (i + 0.5) / 18); c.fillStyle = ['#e33', '#3c3', '#36e', '#ec3'][i % 4]; c.beginPath(); c.arc(x, a[1] + 14, 5, 0, 7); c.fill(); }
         // 스피커
         for (const sx of [70, 1120]) { c.fillStyle = '#141414'; c.fillRect(sx, 300, 90, 170); c.fillStyle = '#262626'; c.beginPath(); c.arc(sx + 45, 350, 26, 0, 7); c.arc(sx + 45, 425, 34, 0, 7); c.fill(); }
-        lightPool(c, W, H, 640, 300, 860, 0.5, 'rgba(255,200,160,0.2)');
-        lightCone(c, 390, 20, 36, 400, 500, '255,190,150', 0.2);
-        lightCone(c, 890, 20, 36, 400, 500, '190,215,255', 0.17);
-        floorShine(c, 640, 610, 460, 48, '255,205,165', 0.18);
+        // 천장의 스포트라이트 몸체
+        const spots = def.lights.slice(0, 2);
+        for (const l of spots) { const p = p3(l.x, l.y, l.z); c.fillStyle = '#0b0b0d'; rr(c, p[0] - 18, p[1] - 6, 36, 22, 4); c.fill(); }
+        glow = () => {
+          spots.forEach((l, i) => {
+            const col = i ? '196,216,255' : '255,196,150', s0 = p3(l.x, l.y, l.z), s1 = p3(l.to[0], l.to[1], l.to[2]);
+            glowDot(c, s0[0], s0[1] + 12, 44, col, 0.9);
+            lightBeam(c, s0[0], s0[1] + 12, 24, s1[0], s1[1] - sh * s1[2], 320 * s1[2], col, 0.2);
+          });
+          // 간판 전구는 스스로 빛납니다
+          for (let i = 0; i < 14; i++) { const x = 482 + i * 24; glowDot(c, x, 128, 10, '255,224,150', 0.85); glowDot(c, x, 182, 10, '255,224,150', 0.85); }
+        };
         break;
       }
       case 'hall': {
-        R = Room({ x: 260, y: 130, w: 760, h: 330 }, W, H, 5);
         shell(c, R, PAL.diner);
         photoPoster(c, 290, 150, 95, 172, Assets.poster(3), '#2a3a5a');
         photoPoster(c, 410, 150, 104, 172, Assets.poster(0), '#3a1f2f');
@@ -968,13 +1350,18 @@ const PH = (() => {
         banner(c, 0, 1280, 40, 30, ['#c33', '#fc3', '#36c', '#3a3']);
         balloons(c, rnd, [[90, 230, '#d33'], [140, 200, '#39d'], [1150, 220, '#dc3'], [1200, 250, '#3b5']]);
         tables(c, R, [[0.08, 0.3, 0.12, 0.85], [0.4, 0.6, 0.12, 0.85], [0.7, 0.92, 0.12, 0.85]], rnd);
-        lightPool(c, W, H, 640, 300, 960, 0.52);
-        for (const lx of [320, 640, 960]) pendant(c, lx, 118, '255,225,170', 360, 520);
-        floorShine(c, 640, 650, 560, 52, '255,225,170', 0.14);
+        // 간판 위의 작은 등
+        c.fillStyle = '#17181a'; c.fillRect(626, 138, 28, 9);
+        // 식탁 위 전등 세 개 (가운데 것만 켜져 있음)
+        for (const lx of [0.19, 0.5, 0.81]) lampBody(c, R, Object.assign({}, def.lights[0], { x: lx }));
+        glow = () => {
+          lampGlow(c, R, def.lights[0], '255,225,170', { spread: 600, shine: 340 });
+          c.fillStyle = '#fff1c9'; c.fillRect(630, 146, 20, 3);
+          glowDot(c, 640, 150, 60, '255,232,190', 0.6);
+        };
         break;
       }
       case 'cove': {
-        R = Room({ x: 200, y: 80, w: 880, h: 470 }, W, H, 3);
         shell(c, R, { ...PAL.stage, backWall: '#1d1424' });
         for (let i = 0; i < 40; i++) star(c, 220 + rnd() * 840, 90 + rnd() * 260, 3 + rnd() * 5, 'rgba(230,200,120,0.35)');
         // 작은 무대 틀
@@ -985,14 +1372,18 @@ const PH = (() => {
         rr(c, 520, 64, 240, 54, 8); c.fillStyle = '#20141c'; c.fill(); c.strokeStyle = '#b8902a'; c.lineWidth = 3; c.stroke();
         T(c, '커튼 무대', 640, 101, { size: 28, bold: true, align: 'center', color: '#f4d06a' });
         star(c, 490, 91, 16, '#d8a830'); star(c, 790, 91, 16, '#d8a830');
-        lightPool(c, W, H, 640, 330, 860, 0.34, 'rgba(200,150,255,0.16)');
-        lightCone(c, 640, 20, 70, 600, 570, '235,205,255', 0.2);
+        // 천장의 스포트라이트 몸체
+        const l = def.lights[0], sp = p3(l.x, l.y, l.z);
+        c.fillStyle = '#0b0b0d'; rr(c, sp[0] - 20, sp[1] - 6, 40, 22, 4); c.fill();
+        except = COVE_BOX;     // 틀 안쪽은 drawCove 가 커튼을 그린 뒤에 어둠을 덮습니다
+        glow = () => {
+          glowDot(c, sp[0], sp[1] + 12, 48, '235,205,255', 0.9);
+          lightBeam(c, sp[0], sp[1] + 12, 30, 640, 360, 430, '235,205,255', 0.16);
+        };
         break;
       }
       case 'backstage': {
-        R = Room({ x: 180, y: 70, w: 920, h: 470 }, W, H, 3);
         shell(c, R, PAL.back);
-        const bw = R.bw;
         for (const sy of [190, 330]) {
           c.fillStyle = '#4a3d2e'; c.fillRect(bw.x + 60, sy, bw.w - 120, 14);
           c.fillStyle = '#2a221a'; c.fillRect(bw.x + 60, sy + 14, bw.w - 120, 6);
@@ -1008,18 +1399,17 @@ const PH = (() => {
         const a = up(R.floor(0.05, 0.25), 80), b = up(R.floor(0.45, 0.25), 80), cc = up(R.floor(0.45, 0.6), 80), d = up(R.floor(0.05, 0.6), 80);
         poly(c, [a, b, cc, d], '#5a4632'); poly(c, [a, b, up(R.floor(0.45, 0.25), 60), up(R.floor(0.05, 0.25), 60)], '#3a2c1e');
         c.fillStyle = '#888'; c.fillRect(a[0] + 60, a[1] - 20, 70, 8); c.fillStyle = '#a33'; c.fillRect(a[0] + 150, a[1] - 26, 26, 16);
-        // 전구
-        c.strokeStyle = '#111'; c.beginPath(); c.moveTo(640, 0); c.lineTo(640, 150); c.stroke();
-        c.fillStyle = '#ffeec0'; c.beginPath(); c.arc(640, 160, 10, 0, 7); c.fill();
-        lightPool(c, W, H, 640, 220, 800, 0.62, 'rgba(255,230,170,0.22)');
-        lightCone(c, 640, 165, 30, 620, 460, '255,232,180', 0.15);
-        glowDot(c, 640, 160, 130, '255,232,180', 0.8);
+        // 줄에 매달린 알전구
+        const bl = def.lights[0], bp = p3(bl.x, bl.y, bl.z), bt = R.ceil(bl.x, bl.z);
+        c.strokeStyle = '#111'; c.lineWidth = 2; c.beginPath(); c.moveTo(bp[0], bt[1]); c.lineTo(bp[0], bp[1] - 9); c.stroke();
+        glow = () => {
+          c.fillStyle = '#fff3cc'; c.beginPath(); c.arc(bp[0], bp[1], 9, 0, 7); c.fill();
+          glowDot(c, bp[0], bp[1], 150, '255,232,180', 0.85);
+        };
         break;
       }
       case 'storage': {
-        R = Room({ x: 230, y: 100, w: 820, h: 430 }, W, H, 3.5);
         shell(c, R, PAL.back);
-        const bw = R.bw;
         for (const [sx, sw] of [[bw.x + 30, 360], [bw.x + 430, 360]]) {
           c.fillStyle = '#5a5e64';
           c.fillRect(sx, bw.y + 30, 8, bw.h - 30); c.fillRect(sx + sw - 8, bw.y + 30, 8, bw.h - 30);
@@ -1041,34 +1431,33 @@ const PH = (() => {
         const p = R.floor(0.8, 0.35);
         c.fillStyle = '#d8b020'; rr(c, p[0] - 40 * p[2], p[1] - 60 * p[2], 80 * p[2], 60 * p[2], 6); c.fill();
         c.strokeStyle = '#8a6a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(p[0], p[1] - 50 * p[2]); c.lineTo(p[0] + 40, p[1] - 260 * p[2]); c.stroke();
-        lightPool(c, W, H, 640, 280, 760, 0.62);
-        pendant(c, 640, 70, '255,228,175', 460, 560);
+        lampBody(c, R, def.lights[0]);
+        glow = () => lampGlow(c, R, def.lights[0], '255,228,175', { spread: 560, shine: 320 });
         break;
       }
       case 'westHall': case 'eastHall': {
-        R = Room({ x: 548, y: 236, w: 184, h: 184 }, W, H, 12);
         shell(c, R, PAL.hallway, { floorCols: 6, floorRows: 18, bandRows: 18, ceilRows: 12 });
-        c.fillStyle = '#060606'; c.fillRect(R.bw.x + 50, R.bw.y + 40, 84, 144);
-        c.fillStyle = '#1e6a3a'; c.fillRect(R.bw.x + 62, R.bw.y + 20, 60, 16);
-        T(c, '비상구', R.bw.x + 92, R.bw.y + 33, { size: 11, bold: true, align: 'center' });
+        // 복도 끝은 불빛이 닿지 않아 보이지 않습니다
+        c.fillStyle = '#040405'; c.fillRect(bw.x, bw.y, bw.w, bw.h);
         let pi = room === 'westHall' ? 0 : 2;
-        for (const u of [0.12, 0.42, 0.72]) {
-          const q = quad(R.ceil, 0.4, 0.6, u, u + 0.06); poly(c, q, '#e8e2c8');
-          sidePoster(c, R.left, 0.18, 0.56, u + 0.02, u + 0.14, '#3a5070', Assets.poster(pi++), true);
-          sidePoster(c, R.right, 0.18, 0.56, u + 0.08, u + 0.18, '#6a3040', Assets.poster(pi++), false);
+        for (const u of [0.14, 0.44, 0.74]) {
+          sidePoster(c, R.left, 0.18, 0.56, u, u + 0.12, '#3a5070', Assets.poster(pi++), true);
+          sidePoster(c, R.right, 0.18, 0.56, u + 0.06, u + 0.16, '#6a3040', Assets.poster(pi++), false);
         }
-        poly(c, quad(room === 'westHall' ? R.right : R.left, 0.15, 1, 0.5, 0.6), '#050505');
-        lightPool(c, W, H, 640, 300, 760, 0.6, 'rgba(255,230,180,0.14)');
-        for (const u of [0.12, 0.42, 0.72]) {
-          const lp = R.ceil(0.5, u + 0.03), fp = R.floor(0.5, u + 0.03);
-          glowDot(c, lp[0], lp[1], 130 * lp[2] + 24, '255,236,190', 0.75);
-          floorShine(c, fp[0], fp[1], 170 * fp[2] + 20, 30 * fp[2] + 5, '255,232,185', 0.2);
-        }
-        glowDot(c, R.bw.x + 92, R.bw.y + 28, 62, '60,255,130', 0.6);
+        poly(c, quad(room === 'westHall' ? R.right : R.left, 0.15, 1, 0.52, 0.62), '#050505');
+        // 천장 등: 켜진 것은 하나뿐이고 나머지는 꺼져 있습니다
+        const on = def.lights[0];
+        for (const u of def.panels) poly(c, quad(R.ceil, 0.4, 0.6, u - 0.03, u + 0.03), '#2b2c2e');
+        glow = () => {
+          poly(c, quad(R.ceil, 0.4, 0.6, on.z - 0.03, on.z + 0.03), '#fff3d2');
+          const lp = R.ceil(0.5, on.z), fp = R.floor(0.5, on.z);
+          glowDot(c, lp[0], lp[1], 150 * lp[2] + 26, '255,236,190', 0.85);
+          lightCone(c, lp[0], lp[1], 110 * lp[2], 560 * lp[2], fp[1] - lp[1], '255,236,190', 0.1);
+          floorShine(c, fp[0], fp[1], 330 * fp[2] + 20, 60 * fp[2] + 6, '255,232,185', 0.22);
+        };
         break;
       }
       case 'westCorner': case 'eastCorner': {
-        R = Room({ x: 110, y: 40, w: 1060, h: 580 }, W, H, 1.6);
         shell(c, R, PAL.hallway, { floorRows: 3, bandRows: 2, ceilRows: 2 });
         framedPoster(c, 420, 110, 440, 270, '#2a2236', (c, x, y, w, h) => {
           T(c, '현화 친구들 규칙', x + w / 2, y + 50, { size: 30, bold: true, align: 'center', color: '#f2c84a' });
@@ -1079,14 +1468,18 @@ const PH = (() => {
         for (let i = 0; i < 5; i++) { c.fillStyle = ['#ffe', '#fec', '#cef', '#efc', '#fdd'][i]; c.save(); c.translate(940 + (i % 3) * 52, 160 + Math.floor(i / 3) * 60); c.rotate((rnd() - 0.5) * 0.3); c.fillRect(0, 0, 40, 44); c.restore(); }
         const tx = room === 'westCorner' ? 240 : 1000;
         c.fillStyle = '#2f3438'; rr(c, tx, 470, 80, 130, 6); c.fill(); c.fillStyle = '#3f464b'; c.fillRect(tx - 6, 462, 92, 14);
-        lightPool(c, W, H, 640, 280, 860, 0.58);
-        lightCone(c, 640, 0, 90, 700, 620, '255,236,190', 0.12);
+        // 천장 등은 한쪽 귀퉁이에만 달려 있습니다
+        const l = def.lights[0], lp = p3(l.x, 0.01, l.z);
+        c.fillStyle = '#1b1c1e'; c.beginPath(); c.ellipse(lp[0], lp[1] + 6, 46, 12, 0, 0, 7); c.fill();
+        glow = () => {
+          c.fillStyle = '#fff3d2'; c.beginPath(); c.ellipse(lp[0], lp[1] + 9, 34, 8, 0, 0, 7); c.fill();
+          glowDot(c, lp[0], lp[1] + 10, 130, '255,236,190', 0.8);
+          lightCone(c, lp[0], lp[1] + 10, 80, 620, 640, '255,236,190', 0.09);
+        };
         break;
       }
       case 'restroom': {
-        R = Room({ x: 200, y: 80, w: 880, h: 460 }, W, H, 3);
         shell(c, R, PAL.rest, { floorCols: 20, floorRows: 10 });
-        const bw = R.bw;
         for (let i = 0; i < 4; i++) {
           const x = bw.x + 60 + i * 200;
           c.fillStyle = '#4a5a68'; c.fillRect(x, bw.y + 70, 170, bw.h - 110);
@@ -1097,19 +1490,25 @@ const PH = (() => {
         c.fillStyle = '#2a5a8a'; c.beginPath(); c.arc(560, 120, 22, 0, 7); c.fill();
         c.fillStyle = '#8a2a3a'; c.beginPath(); c.arc(720, 120, 22, 0, 7); c.fill();
         T(c, '남', 560, 128, { size: 20, bold: true, align: 'center' }); T(c, '여', 720, 128, { size: 20, bold: true, align: 'center' });
-        lightPool(c, W, H, 640, 260, 820, 0.56, 'rgba(200,230,255,0.15)');
-        for (const lx of [420, 860]) {
-          c.fillStyle = '#eef6ff'; c.fillRect(lx - 70, 62, 140, 8);
-          glowDot(c, lx, 66, 150, '215,235,255', 0.6);
-          lightCone(c, lx, 70, 130, 420, 480, '215,235,255', 0.1);
-        }
+        // 형광등 두 개 (왼쪽 것은 나갔습니다)
+        const on = def.lights[0];
+        const tube = (x, col) => { const p = p3(x, 0.02, on.z); c.fillStyle = col; c.fillRect(p[0] - 70, p[1] - 4, 140, 8); return p; };
+        tube(0.27, '#33383d'); tube(on.x, '#33383d');
+        glow = () => {
+          const p = tube(on.x, '#eef6ff');
+          glowDot(c, p[0], p[1], 170, '215,235,255', 0.75);
+          lightCone(c, p[0], p[1] + 4, 130, 520, 500, '215,235,255', 0.1);
+        };
         break;
       }
       default:
-        R = Room({ x: 240, y: 110, w: 800, h: 400 }, W, H, 4);
         shell(c, R, PAL.diner);
-        lightPool(c, W, H, 640, 300, 700, 0.85);
+        lampBody(c, R, def.lights[0]);
+        glow = () => lampGlow(c, R, def.lights[0], '255,228,175');
     }
+    // 빛이 닿는 곳만 남기고, 그 위에 불빛을 그립니다
+    rig.LR.paint(c, except);
+    if (glow) glow();
     grime(c, rnd, W, H, 45);
     grain(c, W, H, 7);
     // CCTV 색감과 비네트는 Fx.gradeCctv 에서 인물까지 그린 뒤에 입힙니다
@@ -1124,17 +1523,42 @@ const PH = (() => {
     return camCache[room];
   }
 
-  const CAM_POS = {
-    default: { y: 650, s: 0.95 },
-    stage: { y: 470, s: 0.72 },
-    westHall: { y: 470, s: 0.5 }, eastHall: { y: 470, s: 0.5 },
-    westCorner: { y: 780, s: 1.35 }, eastCorner: { y: 780, s: 1.35 },
-  };
-  const SLOT = { m1: 0.2, m2: 0.6, m3: 0.4, m4: 0.4 };   // 화면 가로 위치 (오른쪽 아래는 도면이 가림)
+  const SLOT = { m1: 0.2, m2: 0.6, m3: 0.4, m4: 0.4 };   // 자리가 정해지지 않은 방에서의 화면 가로 위치
+  // 괴물이 그 방에서 서는 자리: 화면 위치(x, y, s)와 방 좌표(rx, rz)
+  function camSpot(id, room) {
+    const rig = roomRig(room), def = rig.def;
+    if (def.spots && def.spots[id]) {
+      const [rx, rz] = def.spots[id], f = rig.R.floor(rx, rz);
+      return { x: f[0], y: f[1] - (def.up || 0) * f[2], s: f[2] * PERSON, rx, rz };
+    }
+    const n = (def.near && def.near[id]) || [1280 * SLOT[id], 650, 0.95];
+    const q = rig.LR.floorAt(n[0], n[1]);
+    return { x: n[0], y: n[1], s: n[2], rx: q[0], rz: q[1] };
+  }
   function drawInCam(c, id, room) {
-    const p = CAM_POS[room] || CAM_POS.default;
-    const dark = MONSTERS[id].hidesInDark && room !== 'stage' && room !== 'hall';
-    drawMonster(c, id, 1280 * SLOT[id], p.y, p.s, dark ? { dark: true, body: true, alive: true } : { kind: 'cam', body: true, alive: true });
+    const sp = camSpot(id, room), rig = roomRig(room);
+    // 어둠 속에 숨는 괴물은 무대와 식당 밖에서는 늘 실루엣과 눈만 보입니다
+    if (MONSTERS[id].hidesInDark && room !== 'stage' && room !== 'hall') {
+      drawMonster(c, id, sp.x, sp.y, sp.s, { dark: true, body: true, alive: true });
+      return;
+    }
+    // 그 자리에 닿는 빛만큼만 보이고, 어두우면 눈이 빛납니다
+    const l = rig.LR.sprite(sp.rx, sp.rz, rig.def.eyeY || 0.45);
+    drawMonster(c, id, sp.x, sp.y, sp.s, { kind: 'cam', body: true, alive: true, light: l, eyes: eyeGlow(l) });
+  }
+  // 그 방의 등이 비추는 곳 [x, y, 반지름] (화면 좌표). 먼지를 빛 속에만 보이게 할 때 씁니다.
+  function roomSpot(room) {
+    const rig = roomRig(room), l = rig.def.lights[0], p = P3(rig.R, l.to ? l.to[0] : l.x, Math.min(1, l.y + 0.4), l.to ? (l.z + l.to[2]) / 2 : l.z);
+    return [p[0], p[1], 140 + 300 * p[2]];
+  }
+  // 일부 방의 등은 가끔 깜빡입니다 (그 순간 화면 전체가 어두워짐)
+  function roomFlicker(c, room) {
+    const k = roomRig(room).def.flicker;
+    if (!k || Save.data.reduceFlash) return;
+    const t = G.t + k * 3.7, cyc = Math.floor(t / 4.3), ph = (t / 4.3) % 1, n = Math.floor(t / 0.08);
+    if (ph > 0.11 || Fx.hash(n, cyc) < 0.45) return;      // 4.3초마다 잠깐, 그 안에서도 듬성듬성
+    c.fillStyle = `rgba(0,0,0,${(0.3 + Fx.hash(n + 5, cyc) * 0.4).toFixed(2)})`;
+    c.fillRect(0, 0, 1280, 720);
   }
   function drawCove(c, stage) {
     const L = 380, R = 900, B = 580, TOP = 140, mid = 640;
@@ -1171,15 +1595,27 @@ const PH = (() => {
     };
     if (stage === 3) { curtain(L, L + 60); curtain(R - 60, R); }
     else { curtain(L, mid - gap / 2); curtain(mid + gap / 2, R); }
+    // 스포트라이트가 닿는 곳만 보이게 합니다 (틀 안쪽은 방을 미리 그릴 때 어둠을 덮지 않았음)
+    const dk = roomRig('cove').LR.dark();
+    if (dk) {
+      c.save(); c.beginPath(); c.rect(COVE_BOX.x, COVE_BOX.y, COVE_BOX.w, COVE_BOX.h); c.clip();
+      dk.draw(c);
+      c.restore();
+      glowDot(c, mid, 330, 300, '235,205,255', 0.14);
+    }
   }
   function drawRunner(c, id, p) {
+    const LR = roomRig(MONSTERS[id].runRoom || 'westHall').LR;
+    // 지나는 자리의 빛만큼만 보입니다: 등 아래에서는 얼굴이 드러나고, 어둠 속에서는 눈만 빛남
+    const lightAt = (x, y) => { const q = LR.floorAt(x, y); return LR.sprite(q[0], q[1]); };
     const s = 0.55 + p * 1.6, y = 470 + p * 330, x = 640 + Math.sin(p * 22) * 18;
     // 빠르게 달려오는 잔상
     for (let i = 3; i >= 1; i--) {
-      const q = Math.max(0, p - i * 0.045), gs = 0.55 + q * 1.6;
-      drawMonster(c, id, 640 + Math.sin(q * 22) * 18, 470 + q * 330, gs, { kind: 'cam', alpha: 0.13 });
+      const q = Math.max(0, p - i * 0.045), gs = 0.55 + q * 1.6, gx = 640 + Math.sin(q * 22) * 18, gy = 470 + q * 330;
+      drawMonster(c, id, gx, gy, gs, { kind: 'cam', alpha: 0.13, light: lightAt(gx, gy) });
     }
-    drawMonster(c, id, x, y, s, { kind: 'cam' });
+    const l = lightAt(x, y);
+    drawMonster(c, id, x, y, s, { kind: 'cam', light: l, eyes: eyeGlow(l) });
   }
   function drawJump(c, id, t) {
     const calm = Save.data.reduceFlash, pulse = calm ? 0.4 : 0.5 + 0.5 * Math.sin(t * 34);
@@ -1209,7 +1645,8 @@ const PH = (() => {
   // ----- 실시간 분위기: 조명 깜빡임 + 먼지 -----
   let flick = 0, flickHold = 0;
   const dust = Array.from({ length: 50 }, () => ({ x: Math.random() * 1280, y: Math.random() * 720, s: 1 + Math.random() * 2.5, v: 4 + Math.random() * 10, p: Math.random() * 7 }));
-  function ambience(c, dt, strength = 1) {
+  // spot = [x, y, 반지름]: 먼지는 이 빛 속에 있을 때만 보입니다 (어둠 속에서는 보이지 않음)
+  function ambience(c, dt, strength = 1, spot = null) {
     flickHold -= dt;
     if (flickHold <= 0) {
       // 전력이 부족하면 조명이 더 자주 깜빡임
@@ -1221,7 +1658,9 @@ const PH = (() => {
     for (const d of dust) {
       d.y += d.v * dt; d.x += Math.sin(G.t * 0.7 + d.p) * 6 * dt;
       if (d.y > 730) { d.y = -10; d.x = Math.random() * 1280; }
-      c.fillStyle = `rgba(255,240,210,${0.08 + 0.08 * Math.sin(G.t * 2 + d.p)})`;
+      const k = spot ? 1 - Math.hypot(d.x - spot[0], d.y - spot[1]) / spot[2] : 1;
+      if (k <= 0.02) continue;
+      c.fillStyle = `rgba(255,240,210,${((0.1 + 0.1 * Math.sin(G.t * 2 + d.p)) * Math.min(1, k * 1.6)).toFixed(3)})`;
       c.fillRect(d.x, d.y, d.s, d.s);
     }
     if (flick) { c.fillStyle = `rgba(0,0,0,${flick * strength})`; c.fillRect(0, 0, 1280, 720); }
@@ -1235,6 +1674,7 @@ const PH = (() => {
     bakeJobs = [
       () => officeBase(),
       () => lampLayer(),
+      () => officeLightMaps(),
       () => litDoor(dummy, CONFIG.doors.left),
       () => litDoor(dummy, CONFIG.doors.right),
       ...Object.keys(ROOMS).filter(r => !ROOMS[r].audioOnly).map(r => () => camBase(r)),
@@ -1246,5 +1686,9 @@ const PH = (() => {
     return bakeJobs;
   }
 
-  return { noise, noiseFrame, drawMonster, clearCache, ambience, officeBase, officeLive, lampLayer, fan, litDoor, doorSpill, monsterAtDoor, shutter, camBase, drawInCam, drawCove, drawRunner, drawJump, bakeList };
+  return {
+    noise, noiseFrame, drawMonster, clearCache, ambience, officeBase, officeLive, lampLayer, officeDark, fan,
+    litDoor, doorSpill, doorSpot, monsterAtDoor, shutter, camBase, camSpot, drawInCam, drawCove, drawRunner, drawJump, roomFlicker, roomSpot,
+    roomLight, doorLight, doorLightAt, shadowDepth, bakeList,
+  };
 })();

@@ -98,13 +98,7 @@ test('창 포커스를 잃으면 눌려 있던 방향키가 풀린다', () => {
   assert.equal(S.scrollX, x, '포커스를 잃은 뒤에는 더 스크롤되지 않음');
 });
 
-test('전화 대사의 괴물 이름은 config 의 이름을 따른다', () => {
-  const g = boot();
-  const all = Object.values(g.PHONE).flat().join('\n');
-  assert.ok(!/괴물\d/.test(all), '대사에 "괴물4" 같은 임시 이름이 남아 있으면 안 됨');
-});
-
-test('자막은 단어 중간이 아니라 띄어쓰기에서 줄이 바뀐다', () => {
+test('긴 글은 단어 중간이 아니라 띄어쓰기에서 줄이 바뀐다', () => {
   const g = boot();
   const ctx = g.G.ctx;   // 가짜 컨텍스트: 글자당 폭 10
   const wrap = g.sandbox.wrapText;

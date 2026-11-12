@@ -111,15 +111,12 @@ const Fx = (() => {
     c.restore();
   }
 
-  // ----- 전체 조도와 노이즈 (CONFIG.graphics.darkness / noise) -----
+  // ----- 화면 노이즈 (CONFIG.graphics.noise) -----
   // 장면을 다 그린 뒤, 글자와 계기판을 그리기 전에 부릅니다.
+  // (어둠은 여기서 화면 전체를 누르지 않습니다. 빛이 닿지 않는 곳만 어두워지도록 src/assets.js 의 조명이 맡습니다)
   function mood(c) {
     const g = CONFIG.graphics || {};
-    const d = Math.max(0, Math.min(1, g.darkness || 0)), n = Math.max(0, Math.min(1, g.noise || 0));
-    if (d > 0) {
-      c.fillStyle = `rgba(0,0,0,${d * 0.6})`; c.fillRect(0, 0, W, H);
-      vignette(c, d * 0.6);
-    }
+    const n = Math.max(0, Math.min(1, g.noise || 0));
     if (n > 0 && level >= 1) {
       // 어두운 곳에서도 보이는 굵은 노이즈 + 고운 입자
       c.save();

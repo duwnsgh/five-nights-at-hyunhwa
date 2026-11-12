@@ -24,7 +24,7 @@ const Game = (() => {
     const ai = aiOverride || def.ai;
     const S = {
       night, custom: !!aiOverride,
-      time: 0, hour: 0, hourFlash: 0, patience: def.patience || 8,
+      time: 0, hour: 0, shownHour: 0, hourFlash: 0, patience: def.patience || 8,
       power: CONFIG.power.start, usage: 1, knocks: 0, lowWarned: false,
       doorL: false, doorR: false, doorAnimL: 0, doorAnimR: 0,
       lightL: false, lightR: false,
@@ -33,7 +33,6 @@ const Game = (() => {
       monsters: {},
       cues: { left: 0, right: 0 }, toasts: [],
       powerOut: null, jumpscare: null,
-      phoneOn: !aiOverride && !!PHONE[night], phoneT: 0,
       boosts: aiOverride ? null : def.hourBoost,
     };
     for (const id in MONSTERS) S.monsters[id] = AI.create(id, ai[id] || 0);
@@ -116,10 +115,14 @@ const Game = (() => {
       return;
     }
     S.time += dt;
+    // 괴물이 빨라지는 시점은 hourSeconds 마다 (밸런스 기준)
     const h = Math.floor(S.time / CONFIG.hourSeconds);
-    if (h !== S.hour) {
-      S.hour = h; applyBoost(h);
-      if (h < 6) { S.hourFlash = 1; Sfx.play('hour', { vol: 0.7 }); }
+    if (h !== S.hour) { S.hour = h; applyBoost(h); }
+    // 시계가 바뀌는 시점은 화면에 보이는 시각 기준 (4시, 5시는 조금 더 길게 머묾)
+    const shown = UI.hourOf(S.time);
+    if (shown !== S.shownHour) {
+      S.shownHour = shown;
+      if (shown < 6) { S.hourFlash = 1; Sfx.play('hour', { vol: 0.7 }); }
     }
     if (S.time >= CONFIG.hourSeconds * 6) { winNight(); return; }
 
@@ -137,11 +140,6 @@ const Game = (() => {
     } else Power.updateOut(dt);
     if (S.jumpscare) return;
 
-    if (S.phoneOn) {
-      S.phoneT += dt;
-      const lines = PHONE[S.night];
-      if (!lines || S.phoneT > 1 + lines.length * CONFIG.phoneLineSec) S.phoneOn = false;
-    }
     // 몰래 들어온 괴물이 있으면 카메라를 내리는 순간 점프스케어
     if (!S.camUp && S.camAnim <= 0) {
       for (const id in S.monsters) if (S.monsters[id].inOffice) { jumpscare(id); return; }
@@ -155,7 +153,6 @@ const Game = (() => {
     Sfx.loop('ambient');
     Sfx.loop('drone');
     Sfx.loop('bgm');
-    if (G.S.phoneOn) Sfx.play('ring');
   }
 
   function update(dt) {
@@ -185,7 +182,7 @@ const Game = (() => {
         break;
       case 'dead':
         G.deadT += dt;
-        if (G.deadT > 10) toTitle();    // 공략을 읽을 시간을 조금 더
+        if (G.deadT > 10) toTitle();    // 아무도 누르지 않으면 다음 관람객을 위해 타이틀로
         break;
     }
   }
@@ -199,8 +196,7 @@ const Game = (() => {
       if (S.camAnim > 0) Fx.tablet(c, S.camAnim);   // 단말기를 올리고 내리는 연출
     }
     UI.drawCues(c);
-    if (!S.powerOut) { UI.drawHints(c); UI.drawHUD(c); UI.drawCamBar(c); }
-    UI.drawPhone(c);
+    if (!S.powerOut) { UI.drawHUD(c); UI.drawCamBar(c); }
     if (G.debug) drawDebug(c);
     if (G.paused) UI.drawPause(c);
   }
@@ -225,6 +221,7 @@ const Game = (() => {
       case 'loading': UI.drawLoading(c); break;
       case 'title': UI.drawTitle(c); break;
       case 'custom': UI.drawCustom(c); break;
+      case 'help': UI.drawHelp(c); break;
       case 'intro': UI.drawIntro(c); break;
       case 'play': renderPlay(c); break;
       case 'win': UI.drawWin(c); break;
@@ -272,6 +269,7 @@ const Game = (() => {
         if (k === 'r' && G.debug) Save.resetStats();
         return;
       case 'custom': if (k === 'escape') G.screen = 'title'; return;
+      case 'help': if (k === 'escape') G.screen = 'title'; return;
       case 'dead':
         if (confirm && !e.repeat && G.deadT > 2) { e.preventDefault(); retry(); }
         if (k === 'escape') toTitle();

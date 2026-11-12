@@ -17,7 +17,7 @@ Judge graphics by looking at real screens, not by reading drawing code. Tests on
 
 2. **Make the change.**
 
-3. **Capture again and compare.** To retake only some screens, use `--only=<part of name>`, for example `--only=cam-1`. Open a single screen at full size when judging details. Use `--size=1920x1080` to check how it looks on a large screen.
+3. **Capture again and compare.** `node tools/brightness.js <before> <after>` prints how much of each screen is dark and how much is bright, which is a quick check that a change did what you meant. To retake only some screens, use `--only=<part of name>`, for example `--only=cam-1`. Open a single screen at full size when judging details. Use `--size=1920x1080` to check how it looks on a large screen.
 
 4. **Run the checks:**
    ```bash
@@ -38,9 +38,10 @@ Judge graphics by looking at real screens, not by reading drawing code. Tests on
 | A character looks pasted on or too bright | Drawn without a scene color | Pass `kind: 'cam'` or `kind: 'door'` to `PH.drawMonster`, and tune `VARIANT` |
 | A character looks like a ghost | Bright background and bloom behind it | Raise contrast in `VARIANT`, or lower the bloom amount |
 | A bust photo floats in the air | No body | Pass `body: true` to `PH.drawMonster` |
-| A room is too dark | `lightPool` darkness is too high | Lower its `dark` value in `drawRoomArt`, and add `lightCone` or `glowDot` |
+| A room is too dark or too bright, or everything in it is visible | Its lights reach too far or not far enough | Use the `scene-lighting` skill: change `r` and `a` in `RIGS`, never the wall colors |
+| A lamp, sign or pair of eyes that should glow is dark | Drawn before the darkness layer | Draw it after `LR.paint` (rooms) or `PH.officeDark` (office) |
 | The camera feed is colorless or muddy | Grading is too strong | Tune `Fx.gradeCctv` |
-| One capture is unexpectedly dark | The random light flicker was caught | Retake it before changing anything |
+| One capture is unexpectedly dark, or a lit doorway shows black | The random light flicker was caught (a light with a monster in it is off one frame in five) | Retake it before changing anything |
 
 ## Rules for this project
 

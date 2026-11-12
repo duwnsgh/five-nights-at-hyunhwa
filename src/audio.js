@@ -5,7 +5,7 @@
 // =====================================================================
 const Sfx = (() => {
   const KEYS = ['door', 'light', 'cam_switch', 'cam_up', 'step', 'scream', 'chime', 'knock', 'powerdown',
-    'musicbox', 'laugh', 'clatter', 'run', 'ambient', 'error', 'sting', 'ring', 'breath', 'alarm', 'hour', 'drone', 'bgm', 'yeah',
+    'musicbox', 'laugh', 'clatter', 'run', 'ambient', 'error', 'sting', 'breath', 'alarm', 'hour', 'drone', 'bgm', 'yeah',
     'atdoor_L', 'atdoor_R', 'static'];
   // 이 소리가 나면 게임에 중요한 단서이므로 배경음악을 잠깐 줄입니다
   const DUCK_KEYS = new Set(['atdoor', 'step', 'run', 'knock', 'breath', 'sting', 'laugh', 'alarm', 'powerdown']);
@@ -118,7 +118,6 @@ const Sfx = (() => {
     run() { for (let i = 0; i < 16; i++) noise(0.08, { freq: 240 + i * 8, vol: 0.22 + i * 0.03, delay: i * 0.14 }); },
     error() { tone(160, 0.15, { type: 'square', vol: 0.15 }); },
     sting() { tone(311, 0.6, { type: 'sawtooth', vol: 0.2 }); tone(330, 0.6, { type: 'sawtooth', vol: 0.2 }); noise(0.4, { filter: 'highpass', freq: 1500, vol: 0.25 }); },
-    ring() { [0, 0.45, 1.8, 2.25].forEach(d => { tone(880, 0.35, { type: 'square', vol: 0.05, delay: d }); tone(1100, 0.35, { type: 'square', vol: 0.05, delay: d }); }); },
     // 바로 옆에서 들리는 숨소리 (문 앞에서 들이닥치기 직전, 또는 몰래 들어왔을 때)
     breath() { [0, 1.15].forEach(d => noise(0.8, { filter: 'bandpass', freq: 480, freqEnd: 900, q: 1.3, vol: 0.32, attack: 0.3, delay: d })); },
     alarm() { [0, 0.34, 0.68].forEach(d => { tone(880, 0.16, { type: 'square', vol: 0.07, delay: d }); tone(660, 0.12, { type: 'square', vol: 0.06, delay: d + 0.17 }); }); },
