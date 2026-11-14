@@ -22,6 +22,11 @@ const Save = {
 };
 
 // ---------------------------------------------------------------------
+// 지금 남은 전력에서의 소모 속도 배율 (CONFIG.power.zones)
+function drainMul(power) {
+  for (const z of CONFIG.power.zones || []) if (power > z.above) return z.speed;
+  return 1;
+}
 const Power = {
   usage() {
     const S = G.S;
@@ -30,7 +35,8 @@ const Power = {
   update(dt) {
     const S = G.S;
     S.usage = this.usage();
-    S.power -= (S.usage * CONFIG.power.perUsage + (CONFIG.power.nightExtra[S.night] || 0)) * dt;
+    // 남은 전력 구간마다 닳는 속도가 다릅니다 (CONFIG.power.zones)
+    S.power -= (S.usage * CONFIG.power.perUsage + (CONFIG.power.nightExtra[S.night] || 0)) * drainMul(S.power) * dt;
     this.checkLevel();
   },
   // 전력이 줄어든 뒤 호출: 경고와 정전 판정
@@ -39,7 +45,7 @@ const Power = {
     if (!S.lowWarned && S.power <= CONFIG.power.lowWarning) {
       S.lowWarned = true;
       Sfx.play('alarm');
-      UI.toast('전력 부족!', '#ff6a5a');
+      UI.toast('LOW POWER', '#ff6a5a');
     }
     if (S.power <= 0) this.startOut();
   },
@@ -180,7 +186,7 @@ const AI = (() => {
       Sfx.play('knock', { pan: panOf(d) });
       S.power -= lost;
       S.knocks++;
-      UI.toast(`문을 두드렸다!  전력 -${lost}%`, '#ff8a6a');
+      UI.toast(`KNOCK  -${lost}%`, '#ff8a6a');
       m.stage = Math.random() < 0.5 ? 0 : 1; m.room = d.start;
       Power.checkLevel();
     } else Game.jumpscare(m.id);

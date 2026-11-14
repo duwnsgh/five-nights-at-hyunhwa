@@ -111,22 +111,6 @@ const Fx = (() => {
     c.restore();
   }
 
-  // ----- 화면 노이즈 (CONFIG.graphics.noise) -----
-  // 장면을 다 그린 뒤, 글자와 계기판을 그리기 전에 부릅니다.
-  // (어둠은 여기서 화면 전체를 누르지 않습니다. 빛이 닿지 않는 곳만 어두워지도록 src/assets.js 의 조명이 맡습니다)
-  function mood(c) {
-    const g = CONFIG.graphics || {};
-    const n = Math.max(0, Math.min(1, g.noise || 0));
-    if (n > 0 && level >= 1) {
-      // 어두운 곳에서도 보이는 굵은 노이즈 + 고운 입자
-      c.save();
-      c.globalCompositeOperation = 'lighter'; c.globalAlpha = n * 0.085; c.imageSmoothingEnabled = false;
-      c.drawImage(PH.noiseFrame(), Math.random() * 60, Math.random() * 40, 580, 320, 0, 0, W, H);
-      c.restore();
-      grain(c, n * 0.18);
-    }
-  }
-
   // ----- 밝은 곳이 번지는 효과 (전등, 모니터, 비상구 표시 등) -----
   let bloomCv = null, bloomX = null;
   function bloom(c, src, alpha) {
@@ -283,7 +267,7 @@ const Fx = (() => {
 
   return {
     init, pickScale, watch, setLevel, level: () => level, setLevelListener: f => { onLevelChange = f; },
-    vignette, scanlines, grain, mood, bloom, chroma, tear, feedBegin, gradeCctv, feedPresent, tablet, hash,
+    vignette, scanlines, grain, bloom, chroma, tear, feedBegin, gradeCctv, feedPresent, tablet, hash,
     feedCanvas: () => feed,
   };
 })();

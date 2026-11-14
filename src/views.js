@@ -83,7 +83,7 @@ const Office = (() => {
       g.addColorStop(0, on && !off ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.2)'); g.addColorStop(0.5, 'rgba(255,255,255,0.03)'); g.addColorStop(1, 'rgba(0,0,0,0.38)');
       c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 20, 0, 7); c.fill();
       if (dis) { c.strokeStyle = '#000'; c.lineWidth = 4; c.beginPath(); c.moveTo(cx - 14, cy - 14); c.lineTo(cx + 14, cy + 14); c.stroke(); }
-      T(c, isDoor ? '문' : '조명', cx, b.y + b.h + 13, { size: 12, bold: true, align: 'center', color: off ? '#333' : '#b7b3a8' });
+      T(c, isDoor ? 'DOOR' : 'LIGHT', cx, b.y + b.h + 13, { size: 12, bold: true, align: 'center', color: off ? '#333' : '#b7b3a8' });
     }
   }
   // 켜진 버튼 램프의 빛 (어둠 위에 그려 어두운 문 옆에서도 또렷하게)
@@ -165,7 +165,7 @@ const Office = (() => {
     if (!S.powerOut) Fx.bloom(c, G.canvas, 0.22);
     Fx.vignette(c, 0.72);
     if (!S.powerOut) PH.ambience(c, G.dt || 0.016, 0.6, [800 - sx, 400, 430]);
-    Fx.mood(c);
+    // 화면 노이즈는 CCTV 화면에만 있습니다. 사무실은 맨눈으로 보는 것이라 노이즈가 없습니다.
 
     // 전력이 떨어질수록 사무실이 어두워짐
     if (!S.powerOut && S.power < 35) {
@@ -192,7 +192,6 @@ const Office = (() => {
         }
       }
     }
-    Fx.grain(c, 0.1);
   }
   return { update, click, buttonAt, render, toggleDoor, toggleLight, atDoor };
 })();
@@ -275,15 +274,15 @@ const Camera = (() => {
     const y = (G.t * 130) % 760 - 40;
     f.fillStyle = 'rgba(255,255,255,0.1)'; f.fillRect(0, y, G.W, 46);
     f.fillStyle = 'rgba(0,0,0,0.75)'; f.fillRect(400, 262, 480, 86);
-    T(f, '신호 없음', 640, 322, { size: 44, bold: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, track: 6 });
+    T(f, 'NO SIGNAL', 640, 322, { size: 44, bold: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, track: 6 });
   }
   // 소리만 들어오는 방: 음량 막대. 안에 누가 있으면 크게 흔들립니다 (시끄러운 곳에서도 알 수 있게)
   function drawAudioOnly(f) {
     const S = G.S, busy = Object.values(S.monsters).some(m => m.room === S.curCam);
     f.fillStyle = '#050706'; f.fillRect(0, 0, G.W, G.H);
     PH.noise(f, 0.07);
-    T(f, '카메라 꺼짐', 640, 236, { size: 32, bold: true, align: 'center', color: '#8d8a80', track: 4 });
-    T(f, '오디오만 수신 중', 640, 270, { size: 19, align: 'center', color: THEME.phos, track: 3 });
+    T(f, 'CAMERA OFF', 640, 236, { size: 32, bold: true, align: 'center', color: '#8d8a80', track: 4 });
+    T(f, 'AUDIO ONLY', 640, 270, { size: 19, align: 'center', color: THEME.phos, track: 3 });
     const n = 42, bw = 13, gap = 5, x0 = 640 - n * (bw + gap) / 2, base = 450, frame = Math.floor(G.t * 12);
     for (let i = 0; i < n; i++) {
       const env = Math.sin((i / n) * Math.PI);
@@ -301,15 +300,15 @@ const Camera = (() => {
     if (Math.floor(G.t * 1.5) % 2 === 0) { f.fillStyle = THEME.red; f.beginPath(); f.arc(62, 60, 9, 0, 7); f.fill(); }
     T(f, 'REC', 82, 68, { size: 21, bold: true, mono: true, color: '#efe9dc', track: 2 });
     T(f, `CAM ${R.cam}`, 52, 110, { size: 32, bold: true, mono: true, color: THEME.amber, glow: THEME.amberGlow });
-    T(f, R.name, 52, 140, { size: 22, bold: true, color: '#efe9dc' });
-    T(f, UI.clockText(S.time), 52, 166, { size: 17, mono: true, color: '#bdb9ac', track: 1 });
+    // 플레이 중 화면에는 한글을 쓰지 않습니다 (방 이름은 번호로만 표시)
+    T(f, UI.clockText(S.time), 52, 140, { size: 17, mono: true, color: '#bdb9ac', track: 1 });
   }
   function drawMap(c) {
     const S = G.S, hover = roomAt(G.mouse.x, G.mouse.y);
     c.save(); c.translate(MAP.x, MAP.y);
     c.fillStyle = 'rgba(6,8,8,0.62)'; rr(c, -10, -32, 420, 345, 8); c.fill();
     c.strokeStyle = THEME.line; c.lineWidth = 1; c.stroke();
-    T(c, '현화 레스토랑 도면', 2, -11, { size: 13, bold: true, color: THEME.amberDim, track: 1 });
+    T(c, 'FLOOR PLAN', 2, -11, { size: 13, bold: true, color: THEME.amberDim, track: 1 });
 
     // 복도
     c.strokeStyle = 'rgba(255,184,77,0.22)'; c.lineWidth = 2;
@@ -334,7 +333,7 @@ const Camera = (() => {
     }
     const o = CONFIG.officeMap;
     c.fillStyle = THEME.red; c.fillRect(o.x, o.y, o.w, o.h);
-    T(c, '경비실', o.x + o.w / 2, o.y + o.h / 2 + 5, { size: 14, bold: true, align: 'center', color: '#fff' });
+    T(c, 'YOU', o.x + o.w / 2, o.y + o.h / 2 + 5, { size: 14, bold: true, align: 'center', color: '#fff' });
     c.restore();
   }
   function render(c) {
@@ -349,8 +348,7 @@ const Camera = (() => {
       Fx.gradeCctv(f);
       Fx.bloom(f, Fx.feedCanvas(), 0.28);
       Fx.vignette(f, 0.62);
-      Fx.grain(f, 0.2);
-      Fx.mood(f);
+      // 화면 전체에 깔던 노이즈는 CCTV 를 느리게 해서 뺐습니다. 카메라를 바꿀 때의 지직거림만 남깁니다.
       if (S.camBlip > 0) PH.noise(f, S.camBlip * 1.1);
     }
     drawOSD(f);

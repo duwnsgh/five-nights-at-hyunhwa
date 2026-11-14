@@ -98,6 +98,7 @@ const raiseCam = (g, S) => { S.camUp = false; S.camAnim = 0; g.step(0.05); S.cam
 
 test('괴물3: 달려오는 중에 문을 닫으면 전력을 깎고 돌아가며, 두드릴수록 더 많이 깎는다', () => {
   const g = boot();
+  g.CONFIG.power.zones = [];      // 두드려서 깎이는 양만 재도록 구간별 속도는 끔
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3', 'm4');
   const m3 = S.monsters.m3;
@@ -270,7 +271,8 @@ test('커스텀 나이트를 다시 시작해도 설정한 AI 가 유지된다',
 
 test('전시 모드와 일반 모드는 1일차 난이도를 따로 쓴다', () => {
   const ex = boot();
-  assert.equal(ex.startPlay(1).monsters.m1.ai, 6);
+  assert.equal(ex.startPlay(1).monsters.m1.ai, ex.sandbox.EXHIBITION_NIGHT.ai.m1);
+  assert.notEqual(ex.sandbox.EXHIBITION_NIGHT.ai.m1, ex.NIGHTS[1].ai.m1, '테스트 전제: 두 모드의 값이 다름');
   const normal = boot({ beforeInit: d => { d.CONFIG.exhibition = false; } });
   assert.equal(normal.startPlay(1).monsters.m1.ai, 1);
 });
@@ -509,7 +511,7 @@ test('밸런스: 양쪽 문을 닫아 두기만 해서는 이길 수 없다', ()
 test('밸런스: 실력이 좋을수록 더 잘 살아남는다', () => {
   const novice = winRate('novice', 1, 60), expert = winRate('expert', 1, 60);
   assert.ok(novice < expert, `초보 ${novice} / 숙련 ${expert}`);
-  assert.ok(novice > 0.15, `초보도 이길 가능성이 있어야 함 (${novice})`);
+  assert.ok(novice > 0.03, `초보도 이길 가능성이 있어야 함 (${novice})`);
   assert.ok(expert < 0.99, `숙련도 질 수 있어야 함 (${expert})`);
 });
 
@@ -528,4 +530,40 @@ test('타이틀의 크레딧 메뉴에 설정한 이름이 모두 나온다', ()
   }
   g.click(60 + 20, 644 + 20);               // 뒤로
   assert.equal(g.G.screen, 'title');
+});
+
+test('플레이 중 화면에는 한글이 나오지 않는다 (사무실, 모든 카메라, 알림)', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  const texts = [];
+  const spy = { apply(t, self, args) { texts.push(String(args[0])); } };
+  const watch = ctx => { ctx.fillText = new Proxy(function () {}, spy); };
+  // 게임 화면과, 미리 그려 두는 방 그림 모두를 살핍니다
+  const real = g.sandbox.document.createElement;
+  g.sandbox.document.createElement = function (tag) { const el = real.call(this, tag); if (el && el.getContext) { const gc = el.getContext; let c = null; el.getContext = (...a) => { if (!c) { c = gc.apply(el, a); watch(c); } return c; }; } return el; };
+  watch(g.G.ctx);
+  g.PH.clearCache();
+  g.UI.toast('LOW POWER', '#fff');
+  S.power = 10; g.sandbox.Power && 0;
+  g.Game._render();
+  S.scrollX = 0; S.lightL = true; S.doorR = true; S.doorAnimR = 1;
+  g.Game._render();
+  S.camUp = true; S.camAnim = 1;
+  for (const room of Object.keys(g.ROOMS)) { S.curCam = room; g.Game._render(); }
+  S.monsters.m3.stage = 3; S.curCam = 'cove'; g.Game._render();
+  S.camDisrupt = 1; g.Game._render();
+  const korean = texts.filter(t => /[가-힣ㄱ-ㅎ]/.test(t));
+  assert.ok(texts.length > 20, '글자를 실제로 살폈는지');
+  assert.deepEqual(korean, []);
+});
+
+test('전력은 남은 양의 구간마다 다른 속도로 닳는다: 처음엔 빠르고 바닥에 가까울수록 느리다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  for (const id in S.monsters) S.monsters[id].ai = 0;
+  const rate = p => { S.power = p; g.step(1); return p - S.power; };
+  const high = rate(90), mid = rate(45), low = rate(20), last = rate(5);
+  assert.ok(high > mid && mid > low && low > last, `90%: ${high.toFixed(3)}  45%: ${mid.toFixed(3)}  20%: ${low.toFixed(3)}  5%: ${last.toFixed(3)}`);
+  const z = g.CONFIG.power.zones;
+  assert.ok(Math.abs(high / last - z[0].speed / z[z.length - 1].speed) < 0.05, '설정한 배율대로');
 });

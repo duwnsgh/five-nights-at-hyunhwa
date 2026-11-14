@@ -1309,7 +1309,7 @@ const PH = (() => {
         shell(c, R, PAL.diner);
         photoPoster(c, 290, 150, 95, 172, Assets.poster(3), '#2a3a5a');
         photoPoster(c, 410, 150, 104, 172, Assets.poster(0), '#3a1f2f');
-        framedPoster(c, 545, 160, 190, 70, '#1d3a33', (c, x, y, w, h) => T(c, '현화 패밀리', x + w / 2, y + 46, { size: 28, bold: true, align: 'center', color: '#f2efe0' }));
+        framedPoster(c, 545, 160, 190, 70, '#1d3a33', (c, x, y, w, h) => T(c, 'HYUNHWA', x + w / 2, y + 46, { size: 28, bold: true, align: 'center', color: '#f2efe0' }));
         star(c, 590, 270, 16, '#d8a830'); star(c, 640, 262, 22, '#f2c84a'); star(c, 690, 270, 16, '#d8a830');
         photoPoster(c, 762, 150, 128, 172, Assets.poster(2), '#5a2a2a');
         photoPoster(c, 912, 170, 86, 92, Assets.poster(1), '#5a2a2a');
@@ -1336,7 +1336,7 @@ const PH = (() => {
         c.fillStyle = '#5a3a20'; c.fillRect(340, 580, 600, 34);
         c.fillStyle = '#2a180c'; c.fillRect(340, 614, 600, 20);
         rr(c, 520, 64, 240, 54, 8); c.fillStyle = '#20141c'; c.fill(); c.strokeStyle = '#b8902a'; c.lineWidth = 3; c.stroke();
-        T(c, '커튼 무대', 640, 101, { size: 28, bold: true, align: 'center', color: '#f4d06a' });
+        T(c, 'CURTAIN', 640, 101, { size: 28, bold: true, align: 'center', color: '#f4d06a' });
         star(c, 490, 91, 16, '#d8a830'); star(c, 790, 91, 16, '#d8a830');
         // 천장의 스포트라이트 몸체
         const l = def.lights[0], sp = p3(l.x, l.y, l.z);
@@ -1392,8 +1392,8 @@ const PH = (() => {
             }
           }
         }
-        T(c, '파티 용품', bw.x + 210, bw.y + 22, { size: 18, bold: true, align: 'center', color: '#ccc' });
-        T(c, '청소 용품', bw.x + 610, bw.y + 22, { size: 18, bold: true, align: 'center', color: '#ccc' });
+        T(c, 'PARTY', bw.x + 210, bw.y + 22, { size: 18, bold: true, align: 'center', color: '#ccc' });
+        T(c, 'CLEANING', bw.x + 610, bw.y + 22, { size: 18, bold: true, align: 'center', color: '#ccc' });
         const p = R.floor(0.8, 0.35);
         c.fillStyle = '#d8b020'; rr(c, p[0] - 40 * p[2], p[1] - 60 * p[2], 80 * p[2], 60 * p[2], 6); c.fill();
         c.strokeStyle = '#8a6a3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(p[0], p[1] - 50 * p[2]); c.lineTo(p[0] + 40, p[1] - 260 * p[2]); c.stroke();
@@ -1426,8 +1426,8 @@ const PH = (() => {
       case 'westCorner': case 'eastCorner': {
         shell(c, R, PAL.hallway, { floorRows: 3, bandRows: 2, ceilRows: 2 });
         framedPoster(c, 420, 110, 440, 270, '#2a2236', (c, x, y, w, h) => {
-          T(c, '현화 친구들 규칙', x + w / 2, y + 50, { size: 30, bold: true, align: 'center', color: '#f2c84a' });
-          ['1. 복도에서 뛰지 않아요', '2. 친구들을 만지지 않아요', '3. 밤에는 집에 가요'].forEach((l, i) => T(c, l, x + 40, y + 110 + i * 46, { size: 24, color: '#eee' }));
+          T(c, 'RULES', x + w / 2, y + 50, { size: 30, bold: true, align: 'center', color: '#f2c84a' });
+          ['1. DO NOT RUN', '2. DO NOT TOUCH', '3. GO HOME AT NIGHT'].forEach((l, i) => T(c, l, x + 40, y + 110 + i * 46, { size: 24, color: '#eee' }));
         });
         photoPoster(c, 200, 120, 160, 230, Assets.poster(room === 'westCorner' ? 0 : 3), '#3a1f2f');
         c.fillStyle = '#8a6a40'; c.fillRect(920, 140, 180, 140);
@@ -1455,7 +1455,7 @@ const PH = (() => {
         }
         c.fillStyle = '#2a5a8a'; c.beginPath(); c.arc(560, 120, 22, 0, 7); c.fill();
         c.fillStyle = '#8a2a3a'; c.beginPath(); c.arc(720, 120, 22, 0, 7); c.fill();
-        T(c, '남', 560, 128, { size: 20, bold: true, align: 'center' }); T(c, '여', 720, 128, { size: 20, bold: true, align: 'center' });
+        T(c, 'M', 560, 128, { size: 20, bold: true, align: 'center' }); T(c, 'W', 720, 128, { size: 20, bold: true, align: 'center' });
         // 형광등 두 개 (왼쪽 것은 나갔습니다)
         const on = def.lights[0];
         const tube = (x, col) => { const p = p3(x, 0.02, on.z); c.fillStyle = col; c.fillRect(p[0] - 70, p[1] - 4, 140, 8); return p; };
@@ -1539,7 +1539,7 @@ const PH = (() => {
       c.save(); c.translate(mid, 370); c.rotate(-0.03);
       c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(-114, -34, 240, 80);
       c.fillStyle = '#d8d0bc'; c.fillRect(-120, -40, 240, 80);
-      T(c, '잠시 휴업 중', 0, 12, { size: 30, bold: true, align: 'center', color: '#222' });
+      T(c, 'CLOSED', 0, 12, { size: 30, bold: true, align: 'center', color: '#222' });
       c.restore();
     }
     const curtain = (x0, x1) => {

@@ -6,7 +6,7 @@ Plain HTML5 Canvas + JavaScript survival-horror game. Korean UI. See README.md f
 - **Must keep working by double-clicking `index.html` (`file://`).** So: no ES modules, no `fetch` of local files, no build step, no runtime dependencies. Data lives in `data/config.js` as `window.*`, not JSON.
 - Scripts are classic `<script>` tags that share globals, in the order listed in `index.html`.
 - The owner edits `data/config.js` without knowing how to code. Keep balance, names and text there, with Korean comments that explain each value.
-- Code comments and on-screen text are in Korean.
+- Code comments and menu text are in Korean. **During play (office, CCTV, HUD, toasts, signs inside rooms) no Korean may appear on screen**: use English or numbers there. A test enforces this.
 - Exhibition mode (`CONFIG.exhibition: true`) is the current default and uses `EXHIBITION_NIGHT`, not `NIGHTS[1]`.
 
 ## Commands
@@ -24,6 +24,7 @@ Plain HTML5 Canvas + JavaScript survival-horror game. Korean UI. See README.md f
 - **Never read pixels from a canvas (`getImageData`, `toDataURL`) that has images drawn on it.** On `file://` every image counts as cross-origin, so it throws `SecurityError`. This once froze the game at the start of the first night. Reading a canvas you only filled by hand is fine.
 - **No WebGL either.** On `file://`, `texImage2D` with the game canvas or any image throws `SecurityError`. All effects in `src/fx.js` use `drawImage` and blend modes.
 - Camera feed order matters: room, then characters, then `Fx.gradeCctv`. Grading first makes characters look pasted on.
+- No full-screen noise or grain anywhere during play or on the title: it made the CCTV lag and the user had it removed. Only the short static on camera switch and signal loss (`PH.noise`) remains.
 - **Darkness comes from missing light, not dark paint.** Scenes are drawn fully visible, then a darkness layer covers them with holes where a light reaches (`RIGS`, `doorScene`, `officeLightMaps` in `src/assets.js`). Do not darken a whole screen with an overlay, and do not darken `PAL` colors. Anything that glows (lit bulbs, monster eyes, the lit doorway) is drawn after the darkness layer, or it disappears.
 - Monsters are lit by where they stand (`RIGS.<room>.spots`), not by the pixels behind them. In the dark they show as a silhouette with glowing eyes on purpose.
 - Anything drawn every frame must respect `Fx.level()`. The `auto` quality starts at level 0 without GPU acceleration, because level 2 at 1080p in software is close to unusable.

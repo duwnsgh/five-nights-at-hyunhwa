@@ -109,8 +109,6 @@ const UI = (() => {
     PH.roomFlicker(f, 'westHall');
     Fx.gradeCctv(f);
     Fx.vignette(f, 0.68);
-    Fx.grain(f, 0.22);
-    Fx.mood(f);
     // 화면에 찍힌 글자
     if (Math.floor(t * 1.5) % 2 === 0) { f.fillStyle = THEME.red; f.beginPath(); f.arc(1096, 60, 8, 0, 7); f.fill(); }
     T(f, 'REC', 1114, 67, { size: 20, bold: true, mono: true, color: '#efe9dc', track: 2 });
@@ -267,7 +265,7 @@ const UI = (() => {
     c.save(); c.beginPath(); c.rect(400, 262, 480 * clamp01(t / 0.7), 90); c.clip();
     T(c, '12:00 AM', 640, 332, { size: 68, bold: true, mono: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, glowSize: 22 });
     c.restore();
-    if (t > 0.8) T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 640, 392, { size: 28, bold: true, align: 'center', color: '#cfcabc', track: 6 });
+    if (t > 0.8) T(c, S.custom ? 'CUSTOM NIGHT' : `NIGHT ${S.night}`, 640, 392, { size: 28, bold: true, align: 'center', color: '#cfcabc', track: 6 });
     c.restore();
     if (t < 0.4) PH.noise(c, 1 - t / 0.4);
     Fx.scanlines(c, 0.25);
@@ -417,14 +415,14 @@ const UI = (() => {
     const hour = Math.min(5, hourOf(S.time));
     panel(c, 1068, 22, 190, 96);
     T(c, `${hour === 0 ? 12 : hour} AM`, 1244, 68, { size: 44, bold: true, align: 'right', mono: true, color: S.hourFlash > 0 ? '#fff2c4' : THEME.amber, glow: THEME.amberGlow, glowSize: S.hourFlash > 0 ? 26 : 12 });
-    T(c, S.custom ? '커스텀 나이트' : `${S.night}번째 밤`, 1244, 100, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
+    T(c, S.custom ? 'CUSTOM' : `NIGHT ${S.night}`, 1244, 100, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
 
     // 전력 계기판
     const pct = Math.max(0, Math.ceil(S.power));
     const low = S.power <= CONFIG.power.lowWarning;
     const blink = low && Math.floor(G.t * 3) % 2 === 0;
     panel(c, 22, 590, 296, 110, { line: low ? 'rgba(255,74,58,0.65)' : THEME.line });
-    T(c, '전력', 38, 620, { size: 16, bold: true, color: low ? THEME.red : THEME.amberDim, track: 3 });
+    T(c, 'POWER', 38, 620, { size: 16, bold: true, color: low ? THEME.red : THEME.amberDim, track: 3 });
     T(c, `${pct}%`, 302, 624, { size: 30, bold: true, mono: true, align: 'right', color: blink ? THEME.red : low ? '#ffb0a0' : '#efe9dc' });
     const cells = 14, cw = 264 / cells;
     for (let i = 0; i < cells; i++) {
@@ -432,7 +430,7 @@ const UI = (() => {
       c.fillStyle = on ? (low ? THEME.red : pct < 50 ? THEME.amber : THEME.phos) : 'rgba(255,255,255,0.08)';
       c.fillRect(38 + i * cw, 634, cw - 3, 16);
     }
-    T(c, '사용량', 38, 682, { size: 15, bold: true, color: '#a8a496' });
+    T(c, 'USE', 38, 682, { size: 15, bold: true, color: '#a8a496' });
     for (let i = 0; i < 5; i++) {
       c.fillStyle = i >= S.usage ? 'rgba(255,255,255,0.08)' : i < 2 ? THEME.phos : i < 3 ? THEME.amber : THEME.red;
       c.fillRect(100 + i * 24, 668, 19, 17);
@@ -447,7 +445,7 @@ const UI = (() => {
     const b = CAM_BAR, hov = hit(b, G.mouse.x, G.mouse.y), up = G.S.camUp;
     panel(c, b.x, b.y, b.w, b.h, { fill: hov ? 'rgba(255,184,77,0.26)' : 'rgba(10,11,12,0.68)', line: hov ? THEME.amber : THEME.line, r: 4 });
     const a = up ? '▼' : '▲';
-    T(c, `${a}   ${up ? '카메라 내리기' : '카메라'}   ${a}`, b.x + b.w / 2, b.y + b.h / 2 + 9, { size: 24, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 3 });
+    T(c, `${a}   ${up ? 'CLOSE' : 'CAMERA'}   ${a}`, b.x + b.w / 2, b.y + b.h / 2 + 9, { size: 24, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 3 });
   }
   // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (소리를 못 듣는 환경 대비)
   function drawCues(c) {

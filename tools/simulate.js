@@ -131,7 +131,7 @@ function* player(api, ctx) {
     yield* reactToRun();
 
     // 전력이 넉넉하면 카메라도 확인
-    if (ctx.power() > p.camMinPower) {
+    if (ctx.powerLeft() > p.camMinPower) {
       api.camUp();
       // 카메라를 보다가도 달려오는 소리가 들리면 바로 그만두고 대응 (괴물3은 카메라를 올리는 순간 달려옴)
       const watch = function* (sec) {
@@ -191,6 +191,8 @@ function playOne(botKey, night, seed, overrides = []) {
   const ctx = {
     heardRun: false, params: def.params,
     now: () => g.G.S.time, power: () => g.G.S.power,
+    // 남은 전력을 '버틸 수 있는 시간' 기준으로 환산 (구간마다 닳는 속도가 달라서, 느리게 닳는 구간의 1% 는 더 오래 감)
+    powerLeft: () => { const p = g.G.S.power, z = (g.CONFIG.power.zones || []).find(z => p > z.above); return p / (z ? z.speed : 1); },
   };
   g.Sfx.play = function (k, o) { if (k === 'run') ctx.heardRun = true; return realPlay.call(g.Sfx, k, o); };
   g.startPlay(night);
