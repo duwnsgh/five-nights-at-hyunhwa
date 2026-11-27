@@ -633,7 +633,7 @@ const PH = (() => {
     door: { filter: 'brightness(0.8) contrast(1.18) saturate(0.6) sepia(0.18)', bottom: 0.72, top: 'rgba(255,226,170,0.12)' },
     cam: { filter: 'brightness(0.9) contrast(1.14) saturate(0.72)', bottom: 0.5 },
     dark: { filter: 'brightness(0.06) saturate(0)' },
-    jump: { filter: 'contrast(1.32) saturate(0.68) brightness(0.84)', bottom: 0.45 },
+    jump: { filter: 'contrast(1.5) saturate(0.45) brightness(0.8)', bottom: 0.45 },
   };
   const variantCache = {};
   function variant(id, kind) {
@@ -1583,29 +1583,72 @@ const PH = (() => {
     const l = lightAt(x, y);
     drawMonster(c, id, x, y, s, { kind: 'cam', light: l, eyes: eyeGlow(l) });
   }
+  // ----- 점프스케어 -----
+  // 괴물이 화면으로 달려드는 시각(초). 처음엔 작게 보이다가 순식간에 화면을 덮고,
+  // 그 뒤 이 시각마다 한 번씩 더 가까이 튀어나옵니다. 그때마다 쾅 소리(game.js)와 번쩍임(ui.js)이 같이 나옵니다.
+  const JUMP_HITS = [0, 0.48, 0.92];
+  const LUNGE = 0.085;          // 한 번 달려드는 데 걸리는 시간(초)
+  // 0 → 1 로 확 튀어나오며 살짝 넘쳤다가 돌아옴
+  function lunge(t, at) {
+    const k = Math.min(1, Math.max(0, (t - at) / LUNGE)) - 1, o = 2.4;
+    return 1 + (o + 1) * k * k * k + o * k * k;
+  }
+  // 얼굴이 화면 높이의 몇 배로 보이는지
+  function jumpZoom(t) {
+    return 0.3 + 1.22 * lunge(t, JUMP_HITS[0]) + 0.4 * lunge(t, JUMP_HITS[1]) + 0.62 * lunge(t, JUMP_HITS[2]) + Math.min(t, 1.3) * 0.08;
+  }
+  // 가장 최근에 달려든 뒤 지난 시간(초)
+  function sinceHit(t) {
+    let s = t;
+    for (const h of JUMP_HITS) if (t >= h) s = t - h;
+    return s;
+  }
   function drawJump(c, id, t) {
     const calm = Save.data.reduceFlash, pulse = calm ? 0.4 : 0.5 + 0.5 * Math.sin(t * 34);
+    const since = sinceHit(t), hit = calm ? 0 : Math.max(0, 1 - since / 0.28);   // 막 달려든 직후일수록 1
     const g = c.createRadialGradient(640, 360, 30, 640, 360, 760);
-    g.addColorStop(0, `rgb(${Math.round(60 + pulse * 70)},6,5)`); g.addColorStop(1, '#040000');
+    g.addColorStop(0, `rgb(${Math.round(60 + pulse * 70 + hit * 110)},${Math.round(6 + hit * 18)},5)`); g.addColorStop(1, '#040000');
     c.fillStyle = g; c.fillRect(0, 0, 1280, 720);
     const d = MONSTERS[id].sprite, img = d && variant(id, 'jump');
-    const shk = calm ? 8 : 34, rx = () => (Math.random() - 0.5) * shk;
+    const shk = calm ? 8 : 22 + hit * 80, rx = () => (Math.random() - 0.5) * shk;
+    c.save();
+    // 화면 전체가 크게 흔들리고 기울어짐 (달려든 직후가 가장 심함)
+    c.translate(640 + rx(), 360 + rx());
+    if (!calm) c.rotate((Math.random() - 0.5) * (0.03 + hit * 0.09));
+    c.translate(-640, -360);
     if (img) {
       const f = d.face || { x: 0, y: 0, w: 1, h: 1 };
       const sx = f.x * img.width, sy = f.y * img.height, sw = f.w * img.width, sh = f.h * img.height;
-      // 순간적으로 확 다가온 뒤 천천히 더 커짐
-      const punch = 1 - Math.pow(1 - Math.min(t / 0.22, 1), 3);
-      const Hh = 720 * (0.95 + punch * 0.5 + Math.min(t, 1.3) * 0.28), Ww = Hh * sw / sh;
-      c.drawImage(img, sx, sy, sw, sh, 640 - Ww / 2 + rx(), 360 - Hh * 0.44 + rx(), Ww, Hh);
-      c.save();
+      const Hh = 720 * jumpZoom(t), Ww = Hh * sw / sh, x0 = 640 - Ww / 2, y0 = 360 - Hh * 0.44;
+      c.drawImage(img, sx, sy, sw, sh, x0, y0, Ww, Hh);
+      // 달려드는 동안 앞으로 쏠리는 잔상
+      if (!calm && Fx.level() >= 1 && since < 0.16) {
+        const a = 1 - since / 0.16;
+        [[1.12, 0.3], [1.27, 0.15]].forEach(([k, al]) => {
+          c.globalAlpha = al * a;
+          c.drawImage(img, sx, sy, sw, sh, 640 - Ww * k / 2, 360 - Hh * k * 0.44, Ww * k, Hh * k);
+        });
+        c.globalAlpha = 1;
+      }
       c.globalCompositeOperation = 'multiply';
-      c.fillStyle = `rgb(255,${Math.round(150 + (1 - pulse) * 60)},${Math.round(140 + (1 - pulse) * 60)})`;
-      c.fillRect(0, 0, 1280, 720);
-      c.restore();
+      c.fillStyle = `rgb(255,${Math.round(130 + (1 - pulse) * 60)},${Math.round(120 + (1 - pulse) * 60)})`;
+      c.fillRect(-200, -200, 1680, 1120);
+      // 눈에서 붉은 빛이 새어 나옴
+      if (d.eyes) {
+        c.globalCompositeOperation = 'lighter';
+        const r = Ww * 0.05 * (1 + 0.3 * pulse);
+        for (const e of d.eyes) {
+          const ex = x0 + (e[0] - sx) / sw * Ww, ey = y0 + (e[1] - sy) / sh * Hh;
+          const eg = c.createRadialGradient(ex, ey, 0, ex, ey, r);
+          eg.addColorStop(0, 'rgba(255,236,210,0.95)'); eg.addColorStop(0.2, 'rgba(255,50,24,0.8)'); eg.addColorStop(1, 'rgba(120,0,0,0)');
+          c.fillStyle = eg; c.fillRect(ex - r, ey - r, r * 2, r * 2);
+        }
+      }
     } else {
-      const s = 2.3 + Math.min(t, 1) * 1.4;
-      drawSilhouette(c, id, 640 + rx(), 360 + 300 * s + rx(), s, {});
+      const s = 0.8 + jumpZoom(t) * 1.5;
+      drawSilhouette(c, id, 640, 360 + 300 * s, s, {});
     }
+    c.restore();
   }
 
   // ----- 실시간 분위기: 조명 깜빡임 + 먼지 -----
@@ -1655,6 +1698,7 @@ const PH = (() => {
   return {
     noise, noiseFrame, drawMonster, clearCache, ambience, officeBase, officeLive, lampLayer, officeDark, fan,
     litDoor, doorSpill, doorSpot, monsterAtDoor, shutter, camBase, camSpot, drawInCam, drawCove, drawRunner, drawJump, roomFlicker, roomSpot,
+    jumpHits: JUMP_HITS, jumpZoom, sinceHit,
     roomLight, doorLight, shadowDepth, bakeList,
   };
 })();

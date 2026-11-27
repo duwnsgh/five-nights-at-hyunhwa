@@ -344,16 +344,23 @@ const UI = (() => {
   // ----- 게임 오버 -----
   function drawJumpscare(c) {
     const js = G.S.jumpscare, img = Assets.get('jumpscare/' + js.who), calm = Save.data.reduceFlash;
+    const since = PH.sinceHit(js.t), hit = calm ? 0 : Math.max(0, 1 - since / 0.28);   // 막 달려든 직후일수록 1
     if (img) {
-      const s = 1 + Math.min(js.t, 1) * 0.25, sh = calm ? 6 : 24;
+      // 준비된 점프스케어 그림: 작게 보이다가 화면을 넘치게 확 덮침 (PH.jumpZoom 과 같은 박자)
+      const s = 0.35 + PH.jumpZoom(js.t) * 0.55, sh = calm ? 6 : 24 + hit * 70;
       const w = G.W * s, h = G.H * s;
       c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
       c.drawImage(img, (G.W - w) / 2 + (Math.random() - 0.5) * sh, (G.H - h) / 2 + (Math.random() - 0.5) * sh, w, h);
     } else PH.drawJump(c, js.who, js.t);
     if (!calm) {
-      Fx.chroma(c, G.canvas, 5 + Math.random() * 10, 0.42);
-      Fx.tear(c, G.canvas, 0.45, Math.floor(G.t * 30));
-      if (js.t < 0.07) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, 0, G.W, G.H); }
+      Fx.chroma(c, G.canvas, 5 + hit * 22 + Math.random() * 10, 0.42 + hit * 0.25);
+      Fx.tear(c, G.canvas, 0.45 + hit * 0.45, Math.floor(G.t * 30));
+      // 달려드는 순간 번쩍: 처음은 하얗게, 그다음부터는 색이 뒤집힌 한 장면 뒤에 하얗게
+      if (since < 0.07) {
+        if (js.t > 0.2 && since < 0.035) {
+          c.save(); c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, G.W, G.H); c.restore();
+        } else { c.fillStyle = `rgba(255,255,255,${(0.85 * (1 - since / 0.07)).toFixed(3)})`; c.fillRect(0, 0, G.W, G.H); }
+      }
     }
     PH.noise(c, calm ? 0.05 : 0.14);
     Fx.scanlines(c, 0.2);

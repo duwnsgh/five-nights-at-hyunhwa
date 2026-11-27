@@ -129,7 +129,7 @@ test('품질 단계 0, 1, 2 모두에서 모든 주요 화면이 오류 없이 �
 test('들이닥치기 직전이면 불을 안 켜도 문 앞 괴물을 그린다', () => {
   const g = boot();
   const S = g.startPlay(1);
-  S.monsters.m1.room = 'leftDoor'; S.monsters.m1.warned = true; S.monsters.m1.doorT = S.patience - 1;
+  S.monsters.m1.room = 'leftDoor'; S.monsters.m1.warned = true; S.monsters.m1.doorT = S.patience * 0.9;
   let drawn = null;
   const real = g.PH.monsterAtDoor;
   g.PH.monsterAtDoor = (c, id, D, ratio, lit) => { drawn = { id, ratio, lit }; return real(c, id, D, ratio, lit); };

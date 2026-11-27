@@ -33,16 +33,18 @@ Change balance by measuring it, not by guessing. The simulator runs virtual play
 
 ## What to aim for
 
-Exhibition night (`EXHIBITION_NIGHT`), current values for reference:
+Exhibition night (`EXHIBITION_NIGHT`), current values for reference. In November 2026 the owner asked for a much harder game, so the targets are low on purpose:
 
 | Bot | Target | Current |
 |---|---|---|
-| 초보 (beginner) | 35–50% | about 44% |
-| 보통 (average) | 60–75% | about 72% |
-| 숙련 (expert) | 80–90% | about 87% |
-| 카메라 안 쓰기 (never uses the camera) | under 5% | about 1% |
-| 조명만 쓰기 (lights only) | under 15% | about 6% |
+| 초보 (beginner) | 3–10% | about 6% |
+| 보통 (average) | 15–25% | about 20% |
+| 숙련 (expert) | 25–40% | about 29% |
+| 카메라 안 쓰기 (never uses the camera) | under 5% | 0% |
+| 조명만 쓰기 (lights only) | under 15% | about 2% |
 | 양쪽 문 계속 닫기 (both doors shut) | 0% | 0% |
+
+Skill must still pay off: expert above average above beginner. `tests/rules.test.js` checks that the beginner still wins sometimes (over 3% in 60 games), so the beginner target cannot go much lower without changing that guard.
 
 Normal mode should get harder each night. Night 1 should be the easiest.
 
@@ -68,6 +70,7 @@ All are in `data/config.js`:
 - `CONFIG.hourSeconds`: game length (blackout length scales with it)
 - `EXHIBITION_NIGHT` and `NIGHTS[n]`: `ai` (0–20), `hourBoost`, `patience`
 - `MONSTERS.<id>`: `interval`, `patienceMul`, `runDur`
+- `CONFIG.doorGiveUp`: how long a monster stays at a closed door before it leaves (`[min, max]` seconds). Short values keep monsters from standing at the door for a long time
 
 ## Things to avoid
 

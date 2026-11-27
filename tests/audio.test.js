@@ -196,6 +196,47 @@ test('비명 파일은 게임 오버 화면으로 넘어가도 끊기지 않고,
   assert.equal(playing(g, 'jumpscare').length, 0, '새 밤에서는 멈춤');
 });
 
+test('비명은 설정한 길이(앞 4초)만 들리고, 끝에서 소리를 줄이며 끊긴다', () => {
+  const g = bootAudio();
+  const len = g.CONFIG.music.scream.length;
+  assert.equal(len, 4);
+  g.startPlay(1);
+  g.Game.jumpscare('m1');
+  const [a] = playing(g, 'jumpscare');
+  assert.ok(a, '비명 재생');
+  g.step(len - 0.5);
+  assert.equal(playing(g, 'jumpscare').length, 1, '정해 둔 길이 전에는 계속');
+  assert.equal(a.volume, 1);
+  g.step(0.4);
+  assert.ok(a.volume < 1 && a.volume > 0, `끝에서 줄어듦: ${a.volume}`);
+  g.step(0.3);
+  assert.equal(playing(g, 'jumpscare').length, 0, '4초 뒤에는 멈춤');
+  // 소리를 멈췄다 재개해도 끊긴 비명이 되살아나지 않음
+  g.Sfx.suspend(); g.Sfx.resume();
+  assert.equal(a.paused, true);
+});
+
+test('비명 파일은 원본을 키운 사본이다', () => {
+  const g = boot();
+  const file = g.CONFIG.music.scream.file;
+  const orig = fs.readFileSync(path.join(ROOT, '임시-소리/SFX_the_jumpscare.mp3'));
+  const loud = fs.readFileSync(path.join(ROOT, file));
+  assert.notEqual(file, '임시-소리/SFX_the_jumpscare.mp3');
+  assert.equal(orig.length, loud.length, '같은 길이의 사본');
+  assert.ok(!orig.equals(loud));
+});
+
+test('점프스케어 동안 괴물이 달려들 때마다 쾅 소리가 난다', () => {
+  const g = bootAudio();
+  g.startPlay(1);
+  const played = [];
+  const real = g.Sfx.play;
+  g.Sfx.play = (k, o) => { played.push(k); return real(k, o); };
+  g.Game.jumpscare('m1');
+  g.step(1.35);
+  assert.equal(played.filter(k => k === 'slam').length, g.PH.jumpHits.length);
+});
+
 test('지직거림은 카메라를 보는 동안에만 들린다', () => {
   const g = bootAudio();
   const S = g.startPlay(1);

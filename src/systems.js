@@ -86,7 +86,7 @@ const AI = (() => {
   function create(id, ai) {
     return { id, ai, room: MONSTERS[id].start, timer: 0, inOffice: false, officeTimer: 0,
       stage: 0, running: false, runT: 0, runDur: 1, camWas: false, pending: 0, seen: false,
-      doorT: 0, warned: false };
+      doorT: 0, warned: false, blockT: 0, leaveAt: 0 };
   }
   const roll = ai => ai > 0 && (Math.floor(Math.random() * 20) + 1) <= ai;
   const camOn = () => G.S.camUp && G.S.camAnim >= 1;
@@ -102,6 +102,7 @@ const AI = (() => {
   function moveTo(m, room) {
     const S = G.S, old = m.room, d = MONSTERS[m.id], pan = panOf(d);
     m.room = room; m.seen = false; m.doorT = 0; m.warned = false;
+    m.blockT = 0; m.leaveAt = giveUpTime();
     if (camOn() && (S.curCam === old || S.curCam === room)) S.camDisrupt = 1.5 + Math.random() * 2;
     if (room === 'leftDoor' || room === 'rightDoor') { Sfx.play('step', { vol: 1, pan }); cue(d.side, 1); }
     else if (room === 'westCorner' || room === 'eastCorner') { Sfx.play('step', { vol: 0.5, pan: pan * 0.7 }); cue(d.side, 0.4); }
@@ -132,6 +133,20 @@ const AI = (() => {
     if (m.doorT >= limit) { Game.jumpscare(m.id); return true; }
     return false;
   }
+  // 닫힌 문 앞에서 버티는 시간(초): CONFIG.doorGiveUp 범위에서 랜덤
+  function giveUpTime() {
+    const r = CONFIG.doorGiveUp || [2, 3.5];
+    return r[0] + Math.random() * (r[1] - r[0]);
+  }
+  // 문이 닫혀 있으면 잠깐만 버티다 물러남 (문 앞에서 오래 서 있지 않게).
+  // 버틴 시간은 그 자리에 온 뒤로 쌓이므로, 문을 여닫으며 시간을 끌어도 늘어나지 않습니다.
+  function giveUp(m, closed, dt, back) {
+    if (!closed) return false;
+    m.blockT += dt;
+    if (m.blockT < m.leaveAt) return false;
+    moveTo(m, back);
+    return true;
+  }
 
   // ----- 문 타입 (괴물1, 괴물2) -----
   function door(m, d, dt, opp) {
@@ -139,11 +154,10 @@ const AI = (() => {
     officeTick(m, dt);
     if (m.inOffice) return;
     const closed = d.side === 'left' ? S.doorL : S.doorR;
-    if (m.room === d.doorRoom && doorWatch(m, d, closed, dt)) return;
+    if (m.room === d.doorRoom && (doorWatch(m, d, closed, dt) || giveUp(m, closed, dt, d.retreat))) return;
     if (!opp || !roll(m.ai)) return;
     if (m.room === d.doorRoom) {
-      if (closed) moveTo(m, d.retreat);
-      else if (S.camUp) {
+      if (!closed && S.camUp) {
         sneakIn(m, d, 10 + Math.random() * 15);
         if (d.side === 'left') S.lightL = false; else S.lightR = false;
       }
@@ -206,14 +220,13 @@ const AI = (() => {
       }
       return;
     }
-    if (m.room === d.attackFrom && doorWatch(m, d, S.doorR, dt)) return;
+    if (m.room === d.attackFrom && (doorWatch(m, d, S.doorR, dt) || giveUp(m, S.doorR, dt, d.retreat))) return;
     if (!opp) return;
     // 함께 무대에 있어도 AI 0 (영영 안 움직이는) 괴물은 기다리지 않음
     if (m.room === d.start && d.waitFor.some(id => S.monsters[id].room === d.start && S.monsters[id].ai > 0)) return;
     if (watching(m.room) || !roll(m.ai)) return;
     if (m.room === d.attackFrom) {
-      if (S.doorR) moveTo(m, d.retreat);
-      else if (S.camUp && S.curCam !== d.attackFrom) sneakIn(m, d, 2 + Math.random() * 3);
+      if (!S.doorR && S.camUp && S.curCam !== d.attackFrom) sneakIn(m, d, 2 + Math.random() * 3);
       return;
     }
     m.pending = 0.5 + Math.random() * Math.max(0.5, 4 - m.ai * 0.15);

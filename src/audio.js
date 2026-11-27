@@ -4,7 +4,7 @@
 //  없으면 코드로 합성한 임시 효과음을 씁니다.
 // =====================================================================
 const Sfx = (() => {
-  const KEYS = ['door', 'light', 'cam_switch', 'cam_up', 'step', 'scream', 'chime', 'knock', 'powerdown',
+  const KEYS = ['door', 'light', 'cam_switch', 'cam_up', 'step', 'scream', 'slam', 'chime', 'knock', 'powerdown',
     'musicbox', 'laugh', 'clatter', 'run', 'ambient', 'error', 'sting', 'breath', 'alarm', 'hour', 'drone', 'bgm', 'yeah',
     'atdoor_L', 'atdoor_R', 'static'];
   // 이 소리가 나면 게임에 중요한 단서이므로 배경음악을 잠깐 줄입니다
@@ -15,6 +15,8 @@ const Sfx = (() => {
   let duckT = 0, duckV = 1;
   const files = {}, loops = {}, live = new Set();   // live = 재생 중인 파일 효과음
   const wantLoop = new Set();                       // 파일이 오면 바로 틀어야 할 반복음
+  const timed = [];                                 // CONFIG.music 의 length 로 길이를 정해 둔 파일 효과음
+  const TRIM_FADE = 0.25;                           // 정해 둔 길이에서 끊을 때 소리를 줄이는 시간(초). 뚝 끊기는 잡음 방지
 
   const musicOf = key => (CONFIG.music && CONFIG.music[key]) || null;
   const srcOf = key => { const m = musicOf(key); return m && m.file ? m.file : 'assets/sfx/' + key + '.mp3'; };
@@ -100,6 +102,13 @@ const Sfx = (() => {
       tone(737, 1.3, { type: 'sawtooth', vol: 0.35, slide: 170 });
       noise(1.3, { filter: 'bandpass', freq: 2000, q: 0.5, vol: 0.6 });
     },
+    // 점프스케어 때 괴물이 화면으로 달려드는 순간의 '쾅' (비명 파일 위에 겹쳐 충격을 더함)
+    slam() {
+      tone(92, 0.55, { vol: 0.95, slide: 30 });
+      tone(46, 0.75, { type: 'triangle', vol: 0.75, slide: 26 });
+      noise(0.3, { freq: 2800, freqEnd: 260, vol: 0.9 });
+      noise(0.08, { filter: 'highpass', freq: 3200, vol: 0.55 });
+    },
     chime() {
       const f = [784, 659, 523, 659, 784, 1046];
       f.forEach((x, i) => { tone(x, 1.4, { vol: 0.25, delay: i * 0.55 }); tone(x * 2.01, 0.7, { vol: 0.08, delay: i * 0.55 }); });
@@ -184,6 +193,13 @@ const Sfx = (() => {
       const a = files[fk].cloneNode(), m = musicOf(fk); a.volume = Math.min(1, volMul); a.muted = muted;
       if (m && m.start) a.currentTime = m.start;     // 파일 앞의 무음을 건너뜀
       live.add(a); a.addEventListener('ended', () => live.delete(a));
+      if (m && m.length > 0) {
+        // 앞에서부터 length 초만 들려주고 끊습니다. 평소에는 trim() 이 프레임마다 줄이며 끊고,
+        // 창이 숨겨져 프레임이 멈췄을 때는 재생 위치를 보고 끊습니다.
+        timed.push({ a, left: m.length, vol: a.volume });
+        const end = (m.start || 0) + m.length;
+        a.addEventListener('timeupdate', () => { if (a.currentTime >= end + 0.1) cut(a); });
+      }
       a.play().catch(() => {});
     } else if (synth[key]) {
       if (o.pan && ac.createStereoPanner) {
@@ -221,13 +237,28 @@ const Sfx = (() => {
     duckV += (target - duckV) * Math.min(1, dt * 7);
     l.el.volume = Math.min(1, baseVol('bgm') * duckV);
   }
+  // 길이를 정해 둔 효과음을 멈추고 목록에서 뺌 (live 에 남아 있으면 재개할 때 다시 재생되므로)
+  function cut(a) {
+    a.pause(); live.delete(a);
+    const i = timed.findIndex(x => x.a === a);
+    if (i >= 0) timed.splice(i, 1);
+  }
+  // 화면이 바뀌어도 매 프레임 호출: length 를 정해 둔 효과음을 그 길이에서 부드럽게 끊음
+  function trim(dt) {
+    if (paused) return;
+    for (const x of timed.slice()) {
+      x.left -= dt;
+      if (x.left <= 0) cut(x.a);
+      else if (x.left < TRIM_FADE) x.a.volume = x.vol * x.left / TRIM_FADE;
+    }
+  }
   // 반복음은 물론 이미 예약된 효과음(전화벨 등)까지 즉시 끊습니다
-  // keepFiles: 재생 중인 파일 효과음(비명 등)은 끝까지 들리게 둡니다
+  // keepFiles: 재생 중인 파일 효과음(비명 등)은 끝까지 들리게 둡니다 (length 가 있으면 그 길이까지)
   function stopAll(keepFiles) {
     wantLoop.clear();
     duckT = 0; duckV = 1;
     Object.keys(loops).forEach(stopLoop);
-    if (!keepFiles) { live.forEach(a => a.pause()); live.clear(); }
+    if (!keepFiles) { live.forEach(a => a.pause()); live.clear(); timed.length = 0; }
     if (ac && bus) { bus.disconnect(); newBus(); }
   }
   function setMuted(v) {
@@ -259,5 +290,5 @@ const Sfx = (() => {
     droneGain.gain.setTargetAtTime(v, ac.currentTime, 1.2);
   }
 
-  return { init, preload, play, loop, stopLoop, stopAll, setMuted, suspend, resume, setTension, tick, KEYS, debugNodes: () => ({ ac, master, loops, files, live }) };
+  return { init, preload, play, loop, stopLoop, stopAll, setMuted, suspend, resume, setTension, tick, trim, KEYS, debugNodes: () => ({ ac, master, loops, files, live }) };
 })();

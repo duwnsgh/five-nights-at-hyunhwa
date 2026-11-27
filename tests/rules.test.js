@@ -58,6 +58,57 @@ test('문을 닫으면 기다림이 초기화되어 들이닥치지 않는다', 
   assert.equal(S.monsters.m1.doorT, 0);
 });
 
+test('문을 닫으면 문 앞 괴물은 오래 버티지 않고 정해진 시간 안에 물러난다 (AI 레벨과 상관없이)', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m1 = S.monsters.m1, [lo, hi] = g.CONFIG.doorGiveUp;
+  assert.ok(hi <= 5, `문 앞에서 최대 ${hi}초까지만 버팀`);
+  m1.room = 'leftDoor'; m1.leaveAt = hi;
+  g.Office.toggleDoor('left');
+  g.step(lo - 0.2);
+  assert.equal(m1.room, 'leftDoor', '최소 시간까지는 버팀');
+  g.step(hi - lo + 0.4);
+  assert.equal(m1.room, g.MONSTERS.m1.retreat);
+  assert.equal(S.jumpscare, null);
+});
+
+test('문을 여닫아도 괴물이 닫힌 문 앞에서 버티는 시간은 늘어나지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m1 = S.monsters.m1;
+  m1.room = 'leftDoor'; m1.leaveAt = 3;
+  g.Office.toggleDoor('left'); g.step(2);
+  g.Office.toggleDoor('left'); g.step(0.5);
+  assert.equal(m1.room, 'leftDoor');
+  g.Office.toggleDoor('left'); g.step(1.2);
+  assert.equal(m1.room, g.MONSTERS.m1.retreat, '닫혀 있던 시간을 합쳐서 셈');
+});
+
+test('괴물4 도 닫힌 오른쪽 문 앞에서 오래 버티지 않는다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const m4 = S.monsters.m4;
+  m4.room = 'eastCorner'; m4.leaveAt = g.CONFIG.doorGiveUp[1];
+  g.Office.toggleDoor('right');
+  g.step(g.CONFIG.doorGiveUp[1] + 0.2);
+  assert.equal(m4.room, g.MONSTERS.m4.retreat);
+});
+
+// ----- 점프스케어 -----
+test('점프스케어: 괴물이 작게 보이다가 순식간에 화면을 덮고, 달려들 때마다 더 가까워진다', () => {
+  const g = boot();
+  const z = g.PH.jumpZoom, hits = g.PH.jumpHits;
+  assert.ok(z(0) < 0.5, `처음엔 작게 (${z(0).toFixed(2)})`);
+  assert.ok(z(0.1) > 1.4, `0.1초 만에 화면보다 크게 (${z(0.1).toFixed(2)})`);
+  for (let i = 1; i < hits.length; i++) {
+    assert.ok(z(hits[i] + 0.1) > z(hits[i] - 0.02) + 0.3, `${hits[i]}초에 한 번 더 확 다가옴`);
+  }
+  assert.ok(hits[hits.length - 1] < 1.3, '게임 오버 화면 전에 마지막으로 달려듦');
+});
+
 test('카메라를 보는 동안에는 기다림 시간이 흐르지 않는다', () => {
   const g = boot();
   const S = g.startPlay(1);

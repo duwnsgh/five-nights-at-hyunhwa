@@ -67,7 +67,7 @@ const Game = (() => {
     st.by[id] = (st.by[id] || 0) + 1;
     recordRun(S.time); Save.store();
     S.camUp = false; S.camAnim = 0;
-    Sfx.stopAll(); Sfx.play('scream');
+    Sfx.stopAll(); Sfx.play('scream'); Sfx.play('slam');
   }
   function winNight() {
     const S = G.S, d = Save.data;
@@ -110,8 +110,11 @@ const Game = (() => {
   function updatePlay(dt) {
     const S = G.S;
     if (S.jumpscare) {
-      S.jumpscare.t += dt;
-      if (S.jumpscare.t > 1.3) { G.screen = 'dead'; G.deadT = 0; Sfx.stopAll(true); }   // 비명 파일은 끝까지
+      const js = S.jumpscare, before = js.t;
+      js.t += dt;
+      // 괴물이 한 번 더 확 달려드는 순간마다 쾅 (처음 한 번은 jumpscare() 에서 이미 냄)
+      for (const h of PH.jumpHits) if (h > 0 && before < h && js.t >= h) Sfx.play('slam', { vol: 0.85 });
+      if (js.t > 1.3) { G.screen = 'dead'; G.deadT = 0; Sfx.stopAll(true); }   // 비명 파일은 정해 둔 길이까지
       return;
     }
     S.time += dt;
@@ -157,6 +160,7 @@ const Game = (() => {
 
   function update(dt) {
     G.t += dt; G.dt = dt;
+    if (!G.paused) Sfx.trim(dt);     // 길이를 정해 둔 효과음(비명 4초) 끊기. 게임 오버 화면에서도 돌아야 함
     switch (G.screen) {
       case 'loading': {
         // 이미지가 다 오면 배경을 미리 그려 둠 (게임 중 첫 카메라 전환 때 끊기지 않게)
