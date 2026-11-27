@@ -332,3 +332,22 @@ test('붉은 가장자리 경고는 이지 모드에서만 나온다', () => {
     assert.equal(edge, easy, easy ? '이지 모드' : '일반 모드');
   }
 });
+
+test('이지 모드의 붉은 빛은 cueStrength 만큼 희미하다', () => {
+  // 가장자리 붉은 빛의 가장 진한 곳 알파값
+  const edgeAlpha = (opts, beforeInit) => {
+    const g = boot({ beforeInit });
+    const S = g.startPlay(1, null, opts);
+    S.cues.left = 1;
+    const stops = [];
+    g.G.ctx.createLinearGradient = () => ({ addColorStop: (o, col) => stops.push([o, col]) });
+    g.Game._render();
+    const s = stops.find(([o, col]) => o === 0 && String(col).startsWith('rgba(210,34,22,'));
+    return s ? parseFloat(String(s[1]).split(',')[3]) : 0;
+  };
+  const full = edgeAlpha({}, d => { d.CONFIG.visualCues = true; });     // 일반 모드에서 직접 켠 경우 (진하게)
+  const easy = edgeAlpha({ easy: true });
+  const k = boot().sandbox.EASY_NIGHT.cueStrength;
+  assert.ok(k < 1, '테스트 전제: 이지 모드가 더 희미함');
+  assert.ok(full > 0 && Math.abs(easy / full - k) < 0.01, `진하게 ${full}, 이지 ${easy}`);
+});

@@ -594,19 +594,30 @@ test('밸런스: 양쪽 문을 닫아 두기만 해서는 이길 수 없다', ()
   assert.equal(winRate('camper', 1, 40), 0);
 });
 
-// 2026-11-27 "전력 0% 면 반드시 잡힘"으로 바꾼 뒤 일반 모드는 봇 기준 초보·보통·숙련 모두 약 1% 만 살아남습니다
-// (숙련 봇은 97% 가 정전을 겪음). 만든 사람에게 알렸고, 초보도 이길 수 있어야 한다는 검사는 이지 모드로 옮겼습니다.
-// 일반 모드를 다시 맞추면 '초보 < 숙련', '초보 > 3%' 검사를 일반 모드에도 되살리세요.
-test('밸런스: 일반 모드에서도 숙련은 질 수 있다', () => {
-  const expert = winRate('expert', 1, 60);
+// 이지 모드는 전력이 천천히 닳아서, EASY_NIGHT.powerMul 을 너무 낮추면 문만 닫고 버티기가 통해 버립니다
+test('밸런스: 이지 모드에서도 양쪽 문을 닫아 두기만 해서는 이길 수 없다', () => {
+  assert.equal(winRate('camper', 'easy', 40), 0);
+});
+
+test('밸런스: 실력이 좋을수록 더 잘 살아남는다', () => {
+  const novice = winRate('novice', 1, 60), expert = winRate('expert', 1, 60);
+  assert.ok(novice < expert, `초보 ${novice} / 숙련 ${expert}`);
+  assert.ok(novice > 0.03, `초보도 이길 가능성이 있어야 함 (${novice})`);
   assert.ok(expert < 0.99, `숙련도 질 수 있어야 함 (${expert})`);
 });
 
-test('밸런스: 이지 모드는 초보도 자주 이기고, 실력이 좋을수록 더 잘 살아남는다', () => {
-  const novice = winRate('novice', 'easy', 60), expert = winRate('expert', 'easy', 60);
-  assert.ok(novice < expert, `초보 ${novice} / 숙련 ${expert}`);
-  assert.ok(novice > 0.4, `이지 모드는 초보도 자주 이겨야 함 (${novice})`);
-  assert.ok(novice > winRate('novice', 1, 60), '이지 모드가 일반 모드보다 쉬움');
+// 전력 0% 면 반드시 잡히므로, 잘하는 사람이 전력 때문에 지는 일은 드물어야 합니다 (power.perUsage 로 맞춤)
+test('밸런스: 잘 아껴 쓰면 전력이 바닥나 잡히는 일은 드물다', () => {
+  let out = 0;
+  for (let i = 1; i <= 60; i++) { const r = playOne('expert', 1, i); if (!r.won && r.blackout) out++; }
+  assert.ok(out / 60 < 0.15, `숙련 봇이 정전으로 잡힌 비율 ${(out / 60).toFixed(2)}`);
+});
+
+// 이지 모드는 괴물과 문 앞 대기 시간이 일반 모드와 같고, 전력과 화면 가장자리 경고만 다릅니다.
+// 봇은 화면 경고를 쓰지 않으므로 이지 모드 생존율은 일반 모드와 비슷하게 나옵니다 (전력으로 잡히는 일만 줄어듦).
+test('밸런스: 이지 모드에서는 전력이 바닥나 잡히는 일이 일반 모드보다 많지 않다', () => {
+  const outs = night => { let n = 0; for (let i = 1; i <= 60; i++) { const r = playOne('expert', night, i); if (!r.won && r.blackout) n++; } return n; };
+  assert.ok(outs('easy') <= outs(1));
 });
 
 test('타이틀의 크레딧 메뉴에 설정한 이름이 모두 나온다', () => {
@@ -663,15 +674,16 @@ test('전력은 남은 양의 구간마다 다른 속도로 닳는다: 처음엔
 });
 
 // ----- 이지 모드 -----
-test('이지 모드는 EASY_NIGHT 값을 쓰고, 게임 오버 뒤 다시 시작해도 이지 모드다', () => {
+test('이지 모드는 괴물 움직임과 문 앞 대기 시간이 일반 모드와 같고, 다시 시작해도 이지 모드다', () => {
   const g = boot();
-  const E = g.sandbox.EASY_NIGHT;
+  const X = g.sandbox.EXHIBITION_NIGHT;
   const S = g.startPlay(1, null, { easy: true });
   assert.equal(S.easy, true);
-  assert.equal(S.monsters.m1.ai, E.ai.m1);
-  assert.equal(S.patience, E.patience);
+  for (const id in X.ai) assert.equal(S.monsters[id].ai, X.ai[id], '괴물 움직임 그대로: ' + id);
+  assert.equal(S.patience, X.patience, '문 앞 대기 시간 그대로');
+  assert.deepEqual(S.boosts, X.hourBoost, '시간마다 빨라지는 정도 그대로');
   assert.equal(S.visualCues, true, '이지 모드는 붉은 가장자리 경고가 켜짐');
-  assert.notEqual(E.ai.m1, g.sandbox.EXHIBITION_NIGHT.ai.m1, '테스트 전제: 일반 모드와 값이 다름');
+  assert.ok(S.powerMul < 1, '전력은 천천히 닳음');
   g.Game.jumpscare('m1');
   g.step(1.4 + 2.2);
   g.click(640, 360);

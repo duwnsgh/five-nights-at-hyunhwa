@@ -465,12 +465,12 @@ const UI = (() => {
   // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (이지 모드, 또는 CONFIG.visualCues 를 켰을 때)
   function drawCues(c) {
     if (!G.S.visualCues) return;
-    const cu = G.S.cues;
+    const cu = G.S.cues, k = G.S.cueStrength == null ? 1 : G.S.cueStrength;   // 진하기 (EASY_NIGHT.cueStrength)
     [['left', 0, 130], ['right', G.W, G.W - 130]].forEach(([side, x0, x1]) => {
       const a = cu[side];
       if (a <= 0) return;
       const g = c.createLinearGradient(x0, 0, x1, 0);
-      g.addColorStop(0, `rgba(210,34,22,${0.46 * Math.min(1, a)})`); g.addColorStop(1, 'rgba(210,34,22,0)');
+      g.addColorStop(0, `rgba(210,34,22,${0.46 * k * Math.min(1, a)})`); g.addColorStop(1, 'rgba(210,34,22,0)');
       c.fillStyle = g; c.fillRect(Math.min(x0, x1), 0, 130, G.H);
     });
   }

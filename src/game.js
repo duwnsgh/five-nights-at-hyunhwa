@@ -22,12 +22,15 @@ const Game = (() => {
   // easy = 이지 모드 (data/config.js 의 EASY_NIGHT)
   function newNightState(night, aiOverride, easy) {
     easy = !!easy && !aiOverride && typeof EASY_NIGHT !== 'undefined';
-    const def = easy ? EASY_NIGHT : (CONFIG.exhibition && night === 1) ? EXHIBITION_NIGHT : (NIGHTS[night] || NIGHTS[6]);
+    // 이지 모드는 일반 모드(EXHIBITION_NIGHT) 값 위에 EASY_NIGHT 에 적은 값만 덮어씁니다
+    const def = easy ? Object.assign({}, EXHIBITION_NIGHT, EASY_NIGHT)
+      : (CONFIG.exhibition && night === 1) ? EXHIBITION_NIGHT : (NIGHTS[night] || NIGHTS[6]);
     const ai = aiOverride || def.ai;
     const S = {
       night, custom: !!aiOverride, easy,
       powerMul: def.powerMul || 1,
       visualCues: def.visualCues == null ? !!CONFIG.visualCues : !!def.visualCues,
+      cueStrength: def.cueStrength == null ? 1 : def.cueStrength,
       time: 0, hour: 0, shownHour: 0, hourFlash: 0, patience: def.patience || 8,
       power: CONFIG.power.start, usage: 1, knocks: 0, lowWarned: false,
       doorL: false, doorR: false, doorAnimL: 0, doorAnimR: 0,
