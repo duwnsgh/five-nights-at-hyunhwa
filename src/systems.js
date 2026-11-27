@@ -85,7 +85,7 @@ const Power = {
 const AI = (() => {
   function create(id, ai) {
     return { id, ai, room: MONSTERS[id].start, timer: 0, inOffice: false, officeTimer: 0,
-      stage: 0, running: false, runT: 0, runDur: 1, camWas: false, pending: 0, seen: false,
+      stage: 0, running: false, runT: 0, runDur: 1, camWas: false, seen: false,
       doorT: 0, warned: false, blockT: 0, leaveAt: 0 };
   }
   const roll = ai => ai > 0 && (Math.floor(Math.random() * 20) + 1) <= ai;
@@ -164,7 +164,14 @@ const AI = (() => {
       return;
     }
     const opts = d.path[m.room];
-    if (opts && opts.length) moveTo(m, opts[Math.floor(Math.random() * opts.length)]);
+    if (!opts || !opts.length) return;
+    const next = opts[Math.floor(Math.random() * opts.length)];
+    // 같은 문을 쓰는 괴물끼리는 한 번에 하나만 문 앞에 섭니다 (먼저 온 괴물이 물러날 때까지 기다림)
+    if (next === d.doorRoom && doorTaken(m, d)) return;
+    moveTo(m, next);
+  }
+  function doorTaken(m, d) {
+    return Object.values(G.S.monsters).some(o => o !== m && MONSTERS[o.id].doorRoom === d.doorRoom && o.room === d.doorRoom);
   }
 
   // ----- 달리기 타입 (괴물3) -----
@@ -206,32 +213,6 @@ const AI = (() => {
     } else Game.jumpscare(m.id);
   }
 
-  // ----- 보스 타입 (괴물4) -----
-  function boss(m, d, dt, opp) {
-    const S = G.S;
-    officeTick(m, dt);
-    if (m.inOffice) return;
-    if (m.pending > 0) {
-      if (watching(m.room)) return;          // 보고 있으면 이동 대기
-      m.pending -= dt;
-      if (m.pending <= 0) {
-        const n = d.path[m.room];
-        if (n && n.length) { moveTo(m, n[0]); Sfx.play('laugh', { pan: 0.5 }); }
-      }
-      return;
-    }
-    if (m.room === d.attackFrom && (doorWatch(m, d, S.doorR, dt) || giveUp(m, S.doorR, dt, d.retreat))) return;
-    if (!opp) return;
-    // 함께 무대에 있어도 AI 0 (영영 안 움직이는) 괴물은 기다리지 않음
-    if (m.room === d.start && d.waitFor.some(id => S.monsters[id].room === d.start && S.monsters[id].ai > 0)) return;
-    if (watching(m.room) || !roll(m.ai)) return;
-    if (m.room === d.attackFrom) {
-      if (!S.doorR && S.camUp && S.curCam !== d.attackFrom) sneakIn(m, d, 2 + Math.random() * 3);
-      return;
-    }
-    m.pending = 0.5 + Math.random() * Math.max(0.5, 4 - m.ai * 0.15);
-  }
-
   function update(dt) {
     const S = G.S;
     for (const id in S.monsters) {
@@ -241,7 +222,6 @@ const AI = (() => {
       if (m.timer >= d.interval) { m.timer -= d.interval; opp = true; }
       if (d.type === 'door') door(m, d, dt, opp);
       else if (d.type === 'runner') runner(m, d, dt, opp);
-      else if (d.type === 'boss') boss(m, d, dt, opp);
       if (S.jumpscare || S.powerOut) return;
     }
   }

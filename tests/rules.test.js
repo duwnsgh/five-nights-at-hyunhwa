@@ -91,10 +91,45 @@ test('괴물4 도 닫힌 오른쪽 문 앞에서 오래 버티지 않는다', ()
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3', 'm4');
   const m4 = S.monsters.m4;
-  m4.room = 'eastCorner'; m4.leaveAt = g.CONFIG.doorGiveUp[1];
+  m4.room = 'rightDoor'; m4.leaveAt = g.CONFIG.doorGiveUp[1];
   g.Office.toggleDoor('right');
   g.step(g.CONFIG.doorGiveUp[1] + 0.2);
   assert.equal(m4.room, g.MONSTERS.m4.retreat);
+});
+
+test('괴물4 는 다른 괴물처럼 오른쪽 문으로 오고, 조명을 켜면 보인다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm2', 'm3', 'm4');
+  const d = g.MONSTERS.m4;
+  assert.equal(d.type, 'door');
+  assert.equal(d.doorRoom, 'rightDoor');
+  // 무대에서 오른쪽 문까지 길이 이어져 있음
+  const seen = new Set(['stage']), queue = ['stage'];
+  while (queue.length) for (const n of d.path[queue.shift()] || []) if (!seen.has(n)) { seen.add(n); queue.push(n); }
+  assert.ok(seen.has('rightDoor'), '오른쪽 문까지 갈 수 있음');
+  S.monsters.m4.room = 'rightDoor';
+  assert.equal(g.Office.atDoor('right'), S.monsters.m4);
+  g.Office.toggleLight('right');
+  assert.equal(S.monsters.m4.seen, true, '조명으로 확인됨');
+});
+
+test('오른쪽 문 앞에는 괴물2 와 괴물4 중 한 명만 선다', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  freeze(S, 'm1', 'm3');
+  S.monsters.m2.ai = 0; S.monsters.m2.room = 'rightDoor';
+  S.monsters.m4.ai = 20; S.monsters.m4.room = 'eastCorner';
+  g.MONSTERS.m4.path.eastCorner = ['rightDoor'];   // 복도로 돌아가지 않고 문 쪽으로만 가려 하게
+  g.Camera.toggle();                     // 카메라를 올려 두면 문 앞 괴물이 들이닥치지 않음
+  for (let i = 0; i < 30; i++) {
+    g.step(1);
+    assert.notEqual(S.monsters.m4.room, 'rightDoor', `${i + 1}초: 괴물2 가 문 앞에 있는 동안은 다가오지 않음`);
+  }
+  S.monsters.m2.room = 'hall';           // 괴물2 가 물러나면
+  let came = false;
+  for (let i = 0; i < 30 && !came; i++) { g.step(1); came = S.monsters.m4.room === 'rightDoor'; }
+  assert.ok(came, '빈 문 앞으로는 다가옴');
 });
 
 // ----- 점프스케어 -----
@@ -121,25 +156,25 @@ test('카메라를 보는 동안에는 기다림 시간이 흐르지 않는다',
 });
 
 // ----- 괴물4 -----
-test('괴물4 도 동쪽 복도 끝에서 방치하면 들이닥치지만, 다른 괴물보다 오래 기다린다', () => {
+test('괴물4 도 오른쪽 문 앞에서 방치하면 다른 괴물과 같은 시간 뒤 들이닥친다', () => {
   const g = boot();
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3', 'm4');
-  S.monsters.m4.room = 'eastCorner';
-  g.step(S.patience + 0.5);
+  S.monsters.m4.room = 'rightDoor';
+  g.step(S.patience - 0.5);
   assert.equal(S.jumpscare, null);
-  g.step(S.patience * 0.5 + 0.5);
+  g.step(1);
   assert.equal(S.jumpscare && S.jumpscare.who, 'm4');
 });
 
-test('괴물4 를 오른쪽 문으로 막으면 복도로 물러난다', () => {
+test('괴물4 를 오른쪽 문으로 막으면 물러난다', () => {
   const g = boot();
   const S = g.startPlay(1);
   freeze(S, 'm1', 'm2', 'm3');
-  S.monsters.m4.ai = 20; S.monsters.m4.room = 'eastCorner';
+  S.monsters.m4.ai = 20; S.monsters.m4.room = 'rightDoor';
   g.Office.toggleDoor('right');
   g.step(4);
-  assert.equal(S.monsters.m4.room, 'eastHall');
+  assert.equal(S.monsters.m4.room, g.MONSTERS.m4.retreat);
   assert.equal(S.jumpscare, null);
 });
 
@@ -551,9 +586,9 @@ test('밸런스: 카메라를 안 쓰는 꼼수로는 이길 수 없다', () => 
   assert.ok(winRate('noCamera', 1, 40) < 0.1);
 });
 
-test('밸런스: 카메라 없이 조명만으로는 버티기 어렵다', () => {
-  assert.ok(winRate('lightsOnly', 1, 40) < 0.25);
-});
+// '카메라 없이 조명만으로는 버티기 어렵다'는 검사는 뺐습니다.
+// 2026-11-27 마빡유빈이 조명에 보이는 문 괴물로 바뀌면서 조명만으로도 깰 수 있게 되었고,
+// 만든 사람이 그대로 두기로 했습니다. 카메라를 다시 꼭 필요하게 만들면 이 검사를 되살리세요.
 
 test('밸런스: 양쪽 문을 닫아 두기만 해서는 이길 수 없다', () => {
   assert.equal(winRate('camper', 1, 40), 0);

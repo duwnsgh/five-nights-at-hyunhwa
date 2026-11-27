@@ -139,6 +139,28 @@ test('들이닥치기 직전이면 불을 안 켜도 문 앞 괴물을 그린다
   assert.ok(drawn.ratio > 0.8, '오래 기다릴수록 가까이');
 });
 
+test('괴물4 는 검은 실루엣이 아니라 원본 사진으로 그린다 (오른쪽 문, 정전, 타이틀)', () => {
+  const g = boot();
+  const S = g.startPlay(1);
+  const atDoor = [], lit = [];
+  const realDoor = g.PH.monsterAtDoor, realLit = g.PH.drawLitAt;
+  g.PH.monsterAtDoor = (c, id, D, ratio, l) => { atDoor.push({ id, lit: l }); return realDoor(c, id, D, ratio, l); };
+  g.PH.drawLitAt = (c, id, ...a) => { lit.push(id); return realLit(c, id, ...a); };
+  // 오른쪽 문 앞에서 조명을 켰을 때
+  g.Save.data.reduceFlash = true;        // 조명·정전 깜빡임이 끼어들지 않게
+  S.monsters.m4.room = 'rightDoor'; S.lightR = true;
+  g.Game._render();
+  assert.deepEqual(atDoor.pop(), { id: 'm4', lit: true });
+  // 정전 때 왼쪽 문
+  g.Power.startOut(); S.powerOut.phase = 1;
+  g.Game._render();
+  assert.deepEqual(atDoor.pop(), { id: 'm4', lit: true });
+  // 타이틀 화면의 복도에 다가오는 모습
+  g.G.screen = 'title';
+  for (let t = 9; t < 32; t += 8) { g.G.t = t; g.Game._render(); }
+  assert.ok(lit.length >= 3 && lit.every(id => id === 'm4'));
+});
+
 test('경고 전에는 불을 켜야만 문 앞 괴물이 보인다', () => {
   const g = boot();
   const S = g.startPlay(1);

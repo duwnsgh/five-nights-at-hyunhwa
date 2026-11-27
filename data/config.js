@@ -21,7 +21,7 @@ window.CONFIG = {
 
   power: {
     start: 100,
-    perUsage: 0.22,         // 사용량 1칸당 초당 감소량(%)  (한 판이 짧아서 크게)
+    perUsage: 0.235,        // 사용량 1칸당 초당 감소량(%)  (한 판이 짧아서 크게)
     // 밤마다 추가로 새는 전력(초당 %)
     nightExtra: { 1: 0.04, 2: 0.05, 3: 0.08, 4: 0.11, 5: 0.14, 6: 0.15, 7: 0.15 },
     // 남은 전력 구간마다 닳는 속도 (speed 1 = 기본). 위에서부터 차례로 봅니다.
@@ -46,7 +46,6 @@ window.CONFIG = {
 
   // 문을 닫아 두면 문 앞의 괴물이 이 시간(초) 동안만 버티다 물러납니다. [최소, 최대] 사이에서 랜덤.
   //   문 앞에서 오래 서 있지 않게 하는 값입니다. 짧을수록 문을 잠깐만 닫아도 되지만, 그만큼 빨리 다시 옵니다.
-  //   (괴물4 가 동쪽 복도 끝에서 버티는 시간도 같음)
   doorGiveUp: [2, 3.5],
 
   // 배경음악과 승리 소리. 파일을 바꾸려면 file 경로만 고치세요.
@@ -145,9 +144,8 @@ window.ROOMS = {
 
 // ---------------------------------------------------------------------
 //  괴물 (이름은 나중에 바꾸세요)
-//  type: door   = 복도를 따라 문 앞까지 오는 타입
+//  type: door   = 복도를 따라 문 앞까지 오는 타입 (같은 문을 쓰는 괴물은 한 번에 하나만 문 앞에 섬)
 //        runner = 커튼 무대에서 단계가 오르다 달려오는 타입
-//        boss   = 다른 둘이 무대를 떠난 뒤 움직이고, 어둠에 숨는 타입
 //  interval = 이동 판정 주기(초).  판정 때 1~20 중 랜덤 <= AI레벨 이면 이동
 //  sprite = 캐릭터 이미지 (assets/img/<file>.png, 배경 투명 PNG)
 //     h      : 화면에 그릴 높이 (전신 기준 430)
@@ -197,19 +195,20 @@ window.MONSTERS = {
     runDur: 2.8,               // CAM 2A 에 달려오는 모습이 보인 뒤 사무실에 도착하기까지의 시간(초). 이 안에 왼쪽 문을 닫아야 합니다.
     camRooms: [],
   },
+  // 마빡유빈도 마유빈(SSR)처럼 동쪽 복도를 따라 오른쪽 문으로 옵니다. 오른쪽 문 앞에는 한 번에 한 명만 섭니다.
+  // 정전이 되면 오르골 소리와 함께 왼쪽 문에 나타나는 것도 이 괴물입니다.
   m4: {
-    name: '마빡유빈', color: '#9a6a3a', type: 'boss', side: 'right',
+    name: '마빡유빈', color: '#9a6a3a', type: 'door', side: 'right',
     sprite: { file: 'monsters/m4', bust: true, h: 270, bottom: 150, eyes: [[213, 218], [318, 228]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
-    tip: '조명으로는 안 보여요. 동쪽 복도 끝(CAM 4B)에 보이면 오른쪽 문을 닫으세요.',
-    start: 'stage', interval: 3.02, attackFrom: 'eastCorner', retreat: 'eastHall', patienceMul: 1.5,
-    waitFor: ['m1', 'm2'],      // 이 괴물들이 무대를 떠나야 움직이기 시작
-    hidesInDark: true,
+    tip: '마유빈(SSR)처럼 오른쪽 문으로 와요. 화면 오른쪽이 붉게 번쩍이면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
+    start: 'stage', interval: 5.03, doorRoom: 'rightDoor', retreat: 'restroom',
     path: {
       stage: ['hall'],
-      hall: ['restroom'],
-      restroom: ['kitchen'],
+      hall: ['restroom', 'eastHall'],
+      restroom: ['kitchen', 'eastHall'],
       kitchen: ['eastHall'],
-      eastHall: ['eastCorner'],
+      eastHall: ['eastCorner', 'restroom'],
+      eastCorner: ['rightDoor', 'eastHall'],
     },
     camRooms: ['stage', 'hall', 'restroom', 'eastHall', 'eastCorner'],
   },
@@ -225,13 +224,15 @@ window.MONSTERS = {
 const DEFAULT_BOOST = { 2: { m1: 1 }, 3: { m1: 1, m2: 1, m3: 1 }, 4: { m1: 1, m2: 1, m3: 1 } };
 
 // 전시 모드에서 쓰는 밤: 3분 안에 긴장감이 오르도록 처음부터 움직이고 시간이 갈수록 빨라짐
-//   (2026-11 난이도 상향: AI m1 8→11, m2 7→10, m3 4→6 / patience 6→4.
-//    봇 생존율 초보 16→6%, 보통 38→20%, 숙련 54→29%. 쉽게 되돌리려면 예전 숫자로 바꾸세요)
+//   (2026-11 난이도 상향. 마빡유빈이 문으로 오는 괴물로 바뀐 뒤 다시 맞춘 값:
+//    AI m1 13, m2 12, m3 6, m4 10 / patience 3.5 / 위의 power.perUsage 0.235
+//    봇 생존율 초보 약 5%, 보통 약 16%, 숙련 약 35%.
+//    카메라 없이 조명만 쓰는 방법으로도 깰 수 있는 것은 알고 둔 것입니다)
 window.EXHIBITION_NIGHT = {
-  ai: { m1: 11, m2: 10, m3: 6, m4: 3 },
+  ai: { m1: 13, m2: 12, m3: 6, m4: 10 },
   hourBoost: { 1: { m1: 1, m2: 1 }, 2: { m1: 1, m2: 2, m3: 1, m4: 1 }, 3: { m1: 2, m2: 1, m3: 1 },
                4: { m1: 1, m2: 1, m3: 2, m4: 1 }, 5: { m1: 2, m2: 2, m3: 1, m4: 1 } },
-  patience: 4,
+  patience: 3.5,
 };
 
 // 일반 모드

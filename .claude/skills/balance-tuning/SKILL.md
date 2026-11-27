@@ -37,12 +37,14 @@ Exhibition night (`EXHIBITION_NIGHT`), current values for reference. In November
 
 | Bot | Target | Current |
 |---|---|---|
-| 초보 (beginner) | 3–10% | about 6% |
-| 보통 (average) | 15–25% | about 20% |
-| 숙련 (expert) | 25–40% | about 29% |
+| 초보 (beginner) | 3–10% | about 5% |
+| 보통 (average) | 15–25% | about 16% |
+| 숙련 (expert) | 25–40% | about 35% |
 | 카메라 안 쓰기 (never uses the camera) | under 5% | 0% |
-| 조명만 쓰기 (lights only) | under 15% | about 2% |
+| 조명만 쓰기 (lights only) | no target | 100% |
 | 양쪽 문 계속 닫기 (both doors shut) | 0% | 0% |
+
+On 2026-11-27 마빡유빈 (m4) became a normal door monster that the door light shows. Since then nothing forces the camera, so the lights-only bot always wins. The owner chose to accept this, and the lights-only guard was removed from `tests/rules.test.js`. If the owner later wants the camera to matter again, the simplest fix discussed was to make 외계인 마유빈 (m3) run on its own when the curtain camera (CAM 1C) has not been checked for a while.
 
 Skill must still pay off: expert above average above beginner. `tests/rules.test.js` checks that the beginner still wins sometimes (over 3% in 60 games), so the beginner target cannot go much lower without changing that guard.
 
@@ -56,7 +58,6 @@ Normal mode should get harder each night. Night 1 should be the easiest.
 | `blackoutPct` is high for good bots | Same as above | Lower `perUsage` or `power.nightExtra` |
 | Bots win while in a blackout | Blackout is too long | Lower `CONFIG.power.blackout.max` |
 | Never-uses-camera bot wins | Doors do not matter | Lower `patience` |
-| Lights-only bot wins | The camera is not needed | Raise `ai.m4`, or lower `MONSTERS.m4.patienceMul` |
 | One monster dominates `deathBy` | That monster's AI level is too high | Lower its `ai` or `hourBoost` |
 | Beginners die to `m3` | Too little time to react | Raise `MONSTERS.m3.runDur` |
 

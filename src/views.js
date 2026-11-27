@@ -185,9 +185,9 @@ const Office = (() => {
         const img = Assets.get('office/m4_powerout');
         if (img) { c.save(); c.translate(-sx, 0); c.drawImage(img, 0, 0, CONFIG.officeWidth, 720); c.restore(); }
         else {
-          const D = DOOR.left, x = D.x + D.w / 2 - sx;
-          c.save(); c.beginPath(); c.rect(D.x - sx, D.y, D.w, D.h); c.clip();
-          PH.drawMonster(c, 'm4', x, D.y + D.h + 10, 1.0, { dark: true, body: true, alive: true });
+          // 왼쪽 문에 원본 사진 그대로, 희미한 빛 속에 서 있음 (문 밖 조명을 켰을 때와 같은 모습)
+          c.save(); c.translate(-sx, 0);
+          PH.monsterAtDoor(c, 'm4', DOOR.left, 0, true);
           c.restore();
         }
       }

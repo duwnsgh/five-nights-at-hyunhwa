@@ -67,12 +67,12 @@ test('커스텀 나이트에서 괴물1·2 의 AI 가 0 이어도 괴물4 는 �
   assert.notEqual(S.monsters.m4.room, 'stage', '함께 무대에 있어도 안 움직이는 괴물을 기다리면 안 됨');
 });
 
-test('커스텀 나이트가 아니면 괴물4 는 여전히 다른 둘이 무대를 떠나길 기다린다', () => {
+test('괴물4 는 다른 괴물이 무대에 남아 있어도 기다리지 않고 움직인다', () => {
   const g = boot();
   const S = g.startPlay(7, { m1: 1, m2: 1, m3: 0, m4: 20 });
   S.monsters.m1.timer = -1e9; S.monsters.m2.timer = -1e9;   // 둘을 무대에 묶어 둠
   g.step(10);
-  assert.equal(S.monsters.m4.room, 'stage');
+  assert.notEqual(S.monsters.m4.room, 'stage');
 });
 
 test('도면의 CAM 라벨 어디를 눌러도 그 카메라로 전환된다 (좁은 방 포함)', () => {

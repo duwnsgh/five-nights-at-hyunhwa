@@ -80,7 +80,7 @@ const Assets = (() => {
       'ui/title',
       'office/office', 'office/light_left', 'office/light_right',
       'office/door_left', 'office/door_right',
-      'office/m1_left', 'office/m2_right', 'office/m4_powerout',
+      'office/m1_left', 'office/m2_right', 'office/m4_right', 'office/m4_powerout',
     ];
     for (const r in ROOMS) if (!ROOMS[r].audioOnly) k.push('cam/' + r);
     for (const id in MONSTERS) {
@@ -1214,7 +1214,7 @@ const PH = (() => {
         lampDown(0.5, 0.28, 0.5, 0.72, 1.5),
         { x: 0.5, y: 0.1, z: 0.985, r: 0.32, a: 0.75 },            // 간판 위 작은 등
       ],
-      spots: { m1: [0.3, 0.4], m2: [0.66, 0.56], m4: [0.45, 0.1] } },
+      spots: { m1: [0.3, 0.4], m2: [0.66, 0.56], m4: [0.5, 0.48] } },
     // 커튼 무대: 스포트라이트 하나가 커튼만 비춥니다.
     cove: { bw: { x: 200, y: 80, w: 880, h: 470 }, zMax: 3, ambient: 0.03,
       lights: [spot(0.5, 0.02, 0.15, [0.5, 0.56, 1], 3.6, 0.95, 12, 5)] },
@@ -1233,7 +1233,7 @@ const PH = (() => {
     // 동쪽 복도: 켜진 등이 더 멀리 있어 앞쪽이 어둡습니다.
     eastHall: { bw: HALL_BW, zMax: 12, ambient: 0.03, panels: [0.06, 0.32, 0.6, 0.86],
       lights: [lampDown(0.5, 0.04, 0.32, 1.5, 1.25)],
-      spots: { m2: [0.62, 0.34], m4: [0.4, 0.1] } },
+      spots: { m2: [0.62, 0.34], m4: [0.38, 0.3] } },
     // 복도 끝: 천장 등이 한쪽 귀퉁이에만 있어 반대쪽 벽은 어둡습니다.
     westCorner: { bw: CORNER_BW, zMax: 1.6, ambient: 0.035,
       lights: [lampDown(0.3, 0.04, 0.35, 0.7, 1.4)],
@@ -1503,14 +1503,14 @@ const PH = (() => {
   }
   function drawInCam(c, id, room) {
     const sp = camSpot(id, room), rig = roomRig(room);
-    // 어둠 속에 숨는 괴물은 무대와 식당 밖에서는 늘 실루엣과 눈만 보입니다
-    if (MONSTERS[id].hidesInDark && room !== 'stage' && room !== 'hall') {
-      drawMonster(c, id, sp.x, sp.y, sp.s, { dark: true, body: true, alive: true });
-      return;
-    }
     // 그 자리에 닿는 빛만큼만 보이고, 어두우면 눈이 빛납니다
     const l = rig.LR.sprite(sp.rx, sp.rz, rig.def.eyeY || 0.45);
     drawMonster(c, id, sp.x, sp.y, sp.s, { kind: 'cam', body: true, alive: true, light: l, eyes: eyeGlow(l) });
+  }
+  // 방 화면의 아무 위치(x, y)에 선 괴물을 그 자리에 닿는 빛으로 그림 (타이틀의 복도 화면처럼 자리가 정해지지 않은 곳)
+  function drawLitAt(c, id, room, x, y, s) {
+    const { LR } = roomRig(room), q = LR.floorAt(x, y), l = LR.sprite(q[0], q[1]);
+    drawMonster(c, id, x, y, s, { kind: 'cam', body: true, alive: true, light: l, eyes: eyeGlow(l) });
   }
   // 그 방의 등이 비추는 곳 [x, y, 반지름] (화면 좌표). 먼지를 빛 속에만 보이게 할 때 씁니다.
   function roomSpot(room) {
@@ -1697,7 +1697,7 @@ const PH = (() => {
 
   return {
     noise, noiseFrame, drawMonster, clearCache, ambience, officeBase, officeLive, lampLayer, officeDark, fan,
-    litDoor, doorSpill, doorSpot, monsterAtDoor, shutter, camBase, camSpot, drawInCam, drawCove, drawRunner, drawJump, roomFlicker, roomSpot,
+    litDoor, doorSpill, doorSpot, monsterAtDoor, shutter, camBase, camSpot, drawInCam, drawLitAt, drawCove, drawRunner, drawJump, roomFlicker, roomSpot,
     jumpHits: JUMP_HITS, jumpZoom, sinceHit,
     roomLight, doorLight, shadowDepth, bakeList,
   };

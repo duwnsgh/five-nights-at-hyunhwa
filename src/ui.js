@@ -104,7 +104,7 @@ const UI = (() => {
     f.save();
     f.translate(-40 + Math.sin(t * 0.22) * 34, -22); f.scale(1.0625, 1.0625);
     f.drawImage(PH.camBase('westHall'), 0, 0, 1280, 720);
-    if (pos) PH.drawMonster(f, 'm4', pos[0], pos[1], pos[2], { dark: true, body: true, alive: true });
+    if (pos) PH.drawLitAt(f, 'm4', 'westHall', pos[0], pos[1], pos[2]);
     f.restore();
     PH.roomFlicker(f, 'westHall');
     Fx.gradeCctv(f);
