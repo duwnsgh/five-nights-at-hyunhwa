@@ -43,7 +43,7 @@ const SCENES = [
   ['office-right-m4', `const S = __play(); S.scrollX = 320; S.lightR = true; S.monsters.m4.room = 'rightDoor'`],
   ['office-door-closed', `const S = __play(); S.scrollX = 0; S.doorL = true; S.doorAnimL = 1`],
   ['office-low-power-hud', `const S = __play(); S.power = 18; S.usage = 3; UI.toast('KNOCK  -6%', '#ff8a6a')`],
-  ['office-eyes-warning', `const S = __play(); S.scrollX = 0; const m = S.monsters.m1; m.room = 'leftDoor'; m.warned = true; m.doorT = S.patience - 1`],
+  ['office-warning-unlit', `const S = __play(); S.scrollX = 0; const m = S.monsters.m1; m.room = 'leftDoor'; m.warned = true; m.doorT = S.patience - 1`],
   ['office-lit-m1-closing-in', `const S = __play(); S.scrollX = 0; S.lightL = true; const m = S.monsters.m1; m.room = 'leftDoor'; m.doorT = S.patience - 1`],
   ['office-tablet-rising', `const S = __play(); S.camUp = true; S.camAnim = 0.55`],
   camScene('cam-1a-stage', 'stage'),

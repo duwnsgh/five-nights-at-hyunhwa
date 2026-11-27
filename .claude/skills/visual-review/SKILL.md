@@ -39,7 +39,7 @@ Judge graphics by looking at real screens, not by reading drawing code. Tests on
 | A character looks like a ghost | Bright background and bloom behind it | Raise contrast in `VARIANT`, or lower the bloom amount |
 | A bust photo floats in the air | No body | Pass `body: true` to `PH.drawMonster` |
 | A room is too dark or too bright, or everything in it is visible | Its lights reach too far or not far enough | Use the `scene-lighting` skill: change `r` and `a` in `RIGS`, never the wall colors |
-| A lamp, sign or pair of eyes that should glow is dark | Drawn before the darkness layer | Draw it after `LR.paint` (rooms) or `PH.officeDark` (office) |
+| A lamp or sign that should glow is dark | Drawn before the darkness layer | Draw it after `LR.paint` (rooms) or `PH.officeDark` (office) |
 | The camera feed is colorless or muddy | Grading is too strong | Tune `Fx.gradeCctv` |
 | One capture is unexpectedly dark, or a lit doorway shows black | The random light flicker was caught (a light with a monster in it is off one frame in five) | Retake it before changing anything |
 

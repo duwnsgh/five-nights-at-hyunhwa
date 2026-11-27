@@ -26,13 +26,13 @@ A light is `{ x, y, z, r, a }`: `r` is how far it reaches (room width = 1) and `
 
 - **To make an area darker:** lower `r` first. Lowering `a` only dims the middle.
 - **To change how black the dark is everywhere:** `graphics.darkness` in `data/config.js` (the owner's knob). Do not change it to fix one room.
-- **Monsters are lit by where they stand**, not by the pixels behind them. `RIGS.<room>.spots` holds `[x, z]` per monster. A monster in the dark shows as a silhouette with glowing eyes, which is intended. Move the spot, or the light, if a face must be visible.
+- **Monsters are lit by where they stand**, not by the pixels behind them. `RIGS.<room>.spots` holds `[x, z]` per monster. A monster in the dark shows only as a silhouette. The owner had glowing eyes removed, so do not add them back. Move the spot, or the light, if a face must be visible.
 
 ## Drawing order
 
 1. Walls, floor, props, unlit lamp bodies.
 2. `rig.LR.paint(c)`: the darkness layer.
-3. Anything that glows by itself: lit bulbs, beams (`lampGlow`, `lightBeam`, `glowDot`), monster eyes.
+3. Anything that glows by itself: lit bulbs, beams (`lampGlow`, `lightBeam`, `glowDot`).
 
 Draw a glow before step 2 and it disappears. In the office the same order is in `Office.render` in `src/views.js`: the lit doorway, the monster in it and the button LEDs are drawn after `PH.officeDark`.
 

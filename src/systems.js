@@ -61,7 +61,7 @@ const Power = {
     Sfx.play('powerdown');
     S.powerOut = { phase: 0, acc: 0, elapsed: 0, t: 0 };
   },
-  // 정전 연출: 0 = 암흑 대기, 1 = 괴물4 눈 + 오르골, 2 = 완전 암흑 → 점프스케어
+  // 정전 연출: 0 = 암흑 대기, 1 = 괴물4 + 오르골, 2 = 완전 암흑 → 점프스케어
   updateOut(dt) {
     const po = G.S.powerOut, B = CONFIG.power.blackout;
     const k = CONFIG.hourSeconds / 30;     // 한 판 길이에 비례

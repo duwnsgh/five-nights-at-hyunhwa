@@ -126,7 +126,7 @@ test('품질 단계 0, 1, 2 모두에서 모든 주요 화면이 오류 없이 �
   }
 });
 
-test('들이닥치기 직전이면 불을 안 켜도 문 앞 괴물을 그린다', () => {
+test('들이닥치기 직전이라도 불을 안 켜면 문 앞 괴물이 보이지 않는다 (빛나는 눈 없음)', () => {
   const g = boot();
   const S = g.startPlay(1);
   S.monsters.m1.room = 'leftDoor'; S.monsters.m1.warned = true; S.monsters.m1.doorT = S.patience * 0.9;
@@ -134,9 +134,27 @@ test('들이닥치기 직전이면 불을 안 켜도 문 앞 괴물을 그린다
   const real = g.PH.monsterAtDoor;
   g.PH.monsterAtDoor = (c, id, D, ratio, lit) => { drawn = { id, ratio, lit }; return real(c, id, D, ratio, lit); };
   g.Game._render();
-  assert.equal(drawn.id, 'm1');
-  assert.equal(drawn.lit, false, '어둠 속 실루엣');
+  assert.equal(drawn, null, '불을 안 켜면 그리지 않음');
+  // 조명을 켜면 보임
+  g.Save.data.reduceFlash = true;        // 조명 깜빡임이 끼어들지 않게
+  S.lightL = true;
+  g.Game._render();
+  assert.equal(drawn && drawn.id, 'm1');
+  assert.equal(drawn.lit, true);
   assert.ok(drawn.ratio > 0.8, '오래 기다릴수록 가까이');
+});
+
+test('어둠 속 괴물은 눈이 빛나지 않는다', () => {
+  const g = boot();
+  // 예전에는 어둠 속 눈을 흰 점(사진은 반지름 4.5, 사진이 없을 때의 실루엣은 7)으로 그렸습니다
+  const ctx = g.canvas.getContext('2d');
+  const arcs = [];
+  ctx.arc = (x, y, r) => { arcs.push(r); };
+  for (const id in g.MONSTERS) {
+    g.PH.drawMonster(ctx, id, 640, 600, 1, { dark: true, body: true, alive: true });
+    g.PH.drawMonster(ctx, id, 640, 600, 1, { kind: 'cam', body: true, light: [0, 0] });
+  }
+  assert.ok(!arcs.includes(4.5) && !arcs.includes(7), '눈 점을 그리지 않음');
 });
 
 test('괴물4 는 검은 실루엣이 아니라 원본 사진으로 그린다 (오른쪽 문, 정전, 타이틀)', () => {

@@ -154,7 +154,6 @@ window.ROOMS = {
 //     h      : 화면에 그릴 높이 (전신 기준 430)
 //     bust   : 상반신 사진이면 true → 아래쪽이 어둠 속으로 흐려짐
 //     bottom : 상반신일 때 바닥에서 띄울 높이
-//     eyes   : 어둠 속에서 빛나는 눈 위치 (원본 이미지 픽셀 좌표)
 //     face   : 점프스케어 때 확대할 영역 (이미지 비율 0~1)
 //  tip = 이 괴물에게 잡혔을 때 게임 오버 화면에 보여 줄 공략
 //  patienceMul = 문 앞에서 기다려 주는 시간 배수 (아래 NIGHTS 의 patience 기준)
@@ -162,7 +161,7 @@ window.ROOMS = {
 window.MONSTERS = {
   m1: {
     name: '마산', color: '#7a5cff', type: 'door', side: 'left',
-    sprite: { file: 'monsters/m1', h: 440, eyes: [[188, 92], [222, 96]], face: { x: 0.2, y: 0.02, w: 0.6, h: 0.36 } },
+    sprite: { file: 'monsters/m1', h: 440, face: { x: 0.2, y: 0.02, w: 0.6, h: 0.36 } },
     tip: '왼쪽 문으로 와요. 왼쪽에서 발소리가 들리면 왼쪽 조명 버튼으로 확인하고, 보이면 바로 왼쪽 문을 닫으세요.',
     start: 'stage', interval: 4.97, doorRoom: 'leftDoor', retreat: 'hall',
     path: {
@@ -177,7 +176,7 @@ window.MONSTERS = {
   },
   m2: {
     name: '마유빈(SSR)', color: '#e8c33a', type: 'door', side: 'right',
-    sprite: { file: 'monsters/m2', h: 440, eyes: [[160, 62], [190, 62]], face: { x: 0.12, y: 0, w: 0.76, h: 0.34 } },
+    sprite: { file: 'monsters/m2', h: 440, face: { x: 0.12, y: 0, w: 0.76, h: 0.34 } },
     tip: '오른쪽 문으로 와요. 오른쪽에서 발소리가 들리면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 4.98, doorRoom: 'rightDoor', retreat: 'hall',
     path: {
@@ -192,7 +191,7 @@ window.MONSTERS = {
   },
   m3: {
     name: '외계인 마유빈', color: '#e04848', type: 'runner', side: 'left',
-    sprite: { file: 'monsters/m3', bust: true, h: 260, bottom: 150, eyes: [[150, 200], [290, 215]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
+    sprite: { file: 'monsters/m3', bust: true, h: 260, bottom: 150, face: { x: 0, y: 0, w: 1, h: 0.85 } },
     tip: '커튼 무대(CAM 1C)가 비어 있으면, 서쪽 복도(CAM 2A)를 보는 순간 달려와요. 보이면 카메라를 내리고 바로 왼쪽 문! 문을 닫고 보면 오지 않아요.',
     start: 'cove', interval: 5.01, runRoom: 'westHall',
     runDur: 2.8,               // CAM 2A 에 달려오는 모습이 보인 뒤 사무실에 도착하기까지의 시간(초). 이 안에 왼쪽 문을 닫아야 합니다.
@@ -202,7 +201,7 @@ window.MONSTERS = {
   // 정전이 되면 오르골 소리와 함께 왼쪽 문에 나타나는 것도 이 괴물입니다.
   m4: {
     name: '마빡유빈', color: '#9a6a3a', type: 'door', side: 'right',
-    sprite: { file: 'monsters/m4', bust: true, h: 270, bottom: 150, eyes: [[213, 218], [318, 228]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
+    sprite: { file: 'monsters/m4', bust: true, h: 270, bottom: 150, face: { x: 0, y: 0, w: 1, h: 0.85 } },
     tip: '마유빈(SSR)처럼 오른쪽 문으로 와요. 오른쪽에서 발소리가 들리면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 5.03, doorRoom: 'rightDoor', retreat: 'restroom',
     path: {

@@ -548,8 +548,6 @@ const PH = (() => {
     }
     return { at, lit, sprite, floorAt, dark, paint };
   }
-  // 어두운 곳에 선 인물은 눈만 빛납니다. l = [왼쪽, 오른쪽] 밝기 → 눈빛 세기(0~1)
-  const eyeGlow = l => smooth((0.4 - (l[0] + l[1]) / 2) / 0.28);
   // 방 좌표의 한 점 → 화면 좌표 [x, y, 크기 비율]
   function P3(R, x, y, z) { const a = R.ceil(x, z), b = R.floor(x, z); return [a[0], lerp(a[1], b[1], y), a[2]]; }
 
@@ -657,8 +655,9 @@ const PH = (() => {
     variantCache[key] = cv;
     return cv;
   }
-  // o: kind(색 입힌 종류), dark(어둠 속 실루엣 + 눈), alive(숨쉬기), body(상반신 사진 아래 몸통), filter, alpha, glow, label
-  //    light([왼쪽, 오른쪽] 받는 빛 0~1: 모자란 만큼 어둠에 묻힘), eyes(눈빛 세기 0~1)
+  // o: kind(색 입힌 종류), dark(어둠 속 실루엣), alive(숨쉬기), body(상반신 사진 아래 몸통), filter, alpha, label
+  //    light([왼쪽, 오른쪽] 받는 빛 0~1: 모자란 만큼 어둠에 묻힘)
+  //    눈은 빛나지 않습니다. 어둠 속에서는 실루엣만 남습니다.
   function drawMonster(c, id, x, y, s, o = {}) {
     const kind = o.dark ? 'dark' : o.kind;
     const img = kind ? variant(id, kind) : spriteImg(id);
@@ -708,14 +707,6 @@ const PH = (() => {
         if (sh) c.drawImage(sh, -w / 2, top, w, h);
       }
     }
-    const eyes = (o.dark || o.glow) ? 1 : (o.eyes || 0);
-    if (eyes > 0.03 && d.eyes) {
-      const base = c.globalAlpha;
-      c.globalAlpha = base * Math.min(1, eyes);
-      c.shadowColor = '#fff'; c.shadowBlur = 16; c.fillStyle = '#fff';
-      for (const e of d.eyes) { c.beginPath(); c.arc(-w / 2 + e[0] / img.width * w, top + e[1] / img.height * h, 4.5, 0, 7); c.fill(); }
-      c.shadowBlur = 0; c.globalAlpha = base;
-    }
     if (o.label) T(c, MONSTERS[id].name, 0, 36, { size: 24, bold: true, align: 'center' });
     c.restore();
   }
@@ -729,8 +720,11 @@ const PH = (() => {
     c.fillStyle = body; rr(c, -55, -235, 110, 185, 32); c.fill();
     c.fillStyle = deep; rr(c, -82, -222, 26, 130, 12); c.fill(); rr(c, 56, -222, 26, 130, 12); c.fill();
     c.fillStyle = body; c.beginPath(); c.arc(0, -290, 62, 0, 7); c.fill();
-    c.fillStyle = dark ? '#fff' : '#f2f2f2';
-    c.beginPath(); c.arc(-22, -298, dark ? 7 : 14, 0, 7); c.arc(22, -298, dark ? 7 : 14, 0, 7); c.fill();
+    if (!dark) {
+      // 어둠 속에서는 눈을 그리지 않습니다 (빛나는 눈 없음)
+      c.fillStyle = '#f2f2f2';
+      c.beginPath(); c.arc(-22, -298, 14, 0, 7); c.arc(22, -298, 14, 0, 7); c.fill();
+    }
     if (o.label) T(c, MONSTERS[id].name, 0, 34, { size: 24, bold: true, align: 'center' });
     c.restore();
   }
@@ -1107,14 +1101,14 @@ const PH = (() => {
   }
   // 문 앞 괴물이 받는 빛 (0~1). 처음에는 빛의 가장자리에 반쯤 묻혀 있다가, 다가올수록 환하게 드러납니다.
   const doorLight = (D, ratio) => lerp(0.5, 1, smooth(ratio * 1.25));
-  // 문 앞에 선 괴물. lit = 문 밖 조명을 켰는지 (끄면 어둠 속 실루엣과 눈만)
+  // 문 앞에 선 괴물. lit = 문 밖 조명을 켰는지 (끄면 어둠 속 실루엣만)
   function monsterAtDoor(c, id, D, ratio = 0, lit = true) {
     const sp = doorSpot(D, ratio);
     c.save(); c.beginPath(); c.rect(D.x, D.y, D.w, D.h); c.clip();
     const shake = ratio > 0.75 && !Save.data.reduceFlash ? (Math.random() - 0.5) * 3 : 0;
     if (lit) {
       const v = doorLight(D, ratio), l = [v, v];
-      drawMonster(c, id, sp.x + shake, sp.y, sp.s, { kind: 'door', alive: true, body: true, light: l, eyes: eyeGlow(l) });
+      drawMonster(c, id, sp.x + shake, sp.y, sp.s, { kind: 'door', alive: true, body: true, light: l });
     } else drawMonster(c, id, sp.x + shake, sp.y, sp.s, { dark: true, alive: true, body: true });
     c.restore();
   }
@@ -1503,14 +1497,14 @@ const PH = (() => {
   }
   function drawInCam(c, id, room) {
     const sp = camSpot(id, room), rig = roomRig(room);
-    // 그 자리에 닿는 빛만큼만 보이고, 어두우면 눈이 빛납니다
+    // 그 자리에 닿는 빛만큼만 보이고, 어두우면 실루엣만 남습니다
     const l = rig.LR.sprite(sp.rx, sp.rz, rig.def.eyeY || 0.45);
-    drawMonster(c, id, sp.x, sp.y, sp.s, { kind: 'cam', body: true, alive: true, light: l, eyes: eyeGlow(l) });
+    drawMonster(c, id, sp.x, sp.y, sp.s, { kind: 'cam', body: true, alive: true, light: l });
   }
   // 방 화면의 아무 위치(x, y)에 선 괴물을 그 자리에 닿는 빛으로 그림 (타이틀의 복도 화면처럼 자리가 정해지지 않은 곳)
   function drawLitAt(c, id, room, x, y, s) {
     const { LR } = roomRig(room), q = LR.floorAt(x, y), l = LR.sprite(q[0], q[1]);
-    drawMonster(c, id, x, y, s, { kind: 'cam', body: true, alive: true, light: l, eyes: eyeGlow(l) });
+    drawMonster(c, id, x, y, s, { kind: 'cam', body: true, alive: true, light: l });
   }
   // 그 방의 등이 비추는 곳 [x, y, 반지름] (화면 좌표). 먼지를 빛 속에만 보이게 할 때 씁니다.
   function roomSpot(room) {
@@ -1572,7 +1566,7 @@ const PH = (() => {
   }
   function drawRunner(c, id, p) {
     const LR = roomRig(MONSTERS[id].runRoom || 'westHall').LR;
-    // 지나는 자리의 빛만큼만 보입니다: 등 아래에서는 얼굴이 드러나고, 어둠 속에서는 눈만 빛남
+    // 지나는 자리의 빛만큼만 보입니다: 등 아래에서는 얼굴이 드러나고, 어둠 속에서는 실루엣만 남음
     const lightAt = (x, y) => { const q = LR.floorAt(x, y); return LR.sprite(q[0], q[1]); };
     const s = 0.55 + p * 1.6, y = 470 + p * 330, x = 640 + Math.sin(p * 22) * 18;
     // 빠르게 달려오는 잔상
@@ -1580,8 +1574,7 @@ const PH = (() => {
       const q = Math.max(0, p - i * 0.045), gs = 0.55 + q * 1.6, gx = 640 + Math.sin(q * 22) * 18, gy = 470 + q * 330;
       drawMonster(c, id, gx, gy, gs, { kind: 'cam', alpha: 0.13, light: lightAt(gx, gy) });
     }
-    const l = lightAt(x, y);
-    drawMonster(c, id, x, y, s, { kind: 'cam', light: l, eyes: eyeGlow(l) });
+    drawMonster(c, id, x, y, s, { kind: 'cam', light: lightAt(x, y) });
   }
   // ----- 점프스케어 -----
   // 괴물이 화면으로 달려드는 시각(초). 처음엔 작게 보이다가 순식간에 화면을 덮고,
@@ -1633,17 +1626,6 @@ const PH = (() => {
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = `rgb(255,${Math.round(130 + (1 - pulse) * 60)},${Math.round(120 + (1 - pulse) * 60)})`;
       c.fillRect(-200, -200, 1680, 1120);
-      // 눈에서 붉은 빛이 새어 나옴
-      if (d.eyes) {
-        c.globalCompositeOperation = 'lighter';
-        const r = Ww * 0.05 * (1 + 0.3 * pulse);
-        for (const e of d.eyes) {
-          const ex = x0 + (e[0] - sx) / sw * Ww, ey = y0 + (e[1] - sy) / sh * Hh;
-          const eg = c.createRadialGradient(ex, ey, 0, ex, ey, r);
-          eg.addColorStop(0, 'rgba(255,236,210,0.95)'); eg.addColorStop(0.2, 'rgba(255,50,24,0.8)'); eg.addColorStop(1, 'rgba(120,0,0,0)');
-          c.fillStyle = eg; c.fillRect(ex - r, ey - r, r * 2, r * 2);
-        }
-      }
     } else {
       const s = 0.8 + jumpZoom(t) * 1.5;
       drawSilhouette(c, id, 640, 360 + 300 * s, s, {});

@@ -138,20 +138,18 @@ const Office = (() => {
     drawButtons(c);
     // ② 어둠: 전등과 모니터가 비추는 곳만 남습니다. 문 밖 조명을 켜면 그 빛이 문 둘레로 새어 듭니다.
     PH.officeDark(c, S, { left: doors[0].lit ? 1 - doors[0].anim : 0, right: doors[1].lit ? 1 - doors[1].anim : 0 });
-    // ③ 스스로 빛나는 것은 어둠 위에 그립니다: 불 켜진 문 밖, 그 앞의 괴물, 어둠 속의 눈, 버튼 램프
+    // ③ 스스로 빛나는 것은 어둠 위에 그립니다: 불 켜진 문 밖, 그 앞의 괴물, 버튼 램프
+    //    불을 안 켜면 문 앞 괴물은 보이지 않습니다. 들이닥치기 직전의 경고는 숨소리(소리)뿐입니다.
     for (const { side, D, m, ratio, lit, anim } of doors) {
       const open = D.h * (1 - anim);       // 문이 내려오면 아래쪽 열린 부분만 보임
-      const eyes = !lit && m && m.warned && !S.powerOut;   // 들이닥치기 직전: 불을 안 켜도 눈이 보입니다 (숨소리와 같은 경고)
-      if (open > 0.5 && (lit || eyes)) {
+      if (open > 0.5 && lit) {
         c.save(); c.beginPath(); c.rect(D.x, D.y + D.h - open, D.w, open); c.clip();
-        if (lit) {
-          const li = Assets.get('office/light_' + side);
-          if (li) c.drawImage(li, 0, 0, CONFIG.officeWidth, 720); else PH.litDoor(c, D);
-          if (m) {
-            const mi = Assets.get(`office/${m.id}_${side}`);
-            if (mi) c.drawImage(mi, 0, 0, CONFIG.officeWidth, 720); else PH.monsterAtDoor(c, m.id, D, ratio, true);
-          }
-        } else PH.monsterAtDoor(c, m.id, D, ratio, false);
+        const li = Assets.get('office/light_' + side);
+        if (li) c.drawImage(li, 0, 0, CONFIG.officeWidth, 720); else PH.litDoor(c, D);
+        if (m) {
+          const mi = Assets.get(`office/${m.id}_${side}`);
+          if (mi) c.drawImage(mi, 0, 0, CONFIG.officeWidth, 720); else PH.monsterAtDoor(c, m.id, D, ratio, true);
+        }
         c.restore();
       }
       if (lit) {
