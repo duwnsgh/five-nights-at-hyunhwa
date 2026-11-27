@@ -145,7 +145,8 @@ const UI = (() => {
     }
     // 조작과 규칙 설명은 "게임 방법" 메뉴에 있습니다. 여기에는 안전 경고만 둡니다.
     T(c, CONFIG.caution, 100, 678, { size: 15, bold: true, color: '#d98e4a' });
-    if (G.debug) T(c, 'R: 도전 기록 초기화', 1240, 676, { size: 14, align: 'right', color: '#6a6' });
+    if (CONFIG.version) T(c, CONFIG.version, 1236, 678, { size: 15, bold: true, mono: true, align: 'right', color: '#a8a496', track: 1 });
+    if (G.debug) T(c, 'R: 도전 기록 초기화', 1236, 650, { size: 14, align: 'right', color: '#6a6' });
   }
 
   // ----- 크레딧 (타이틀에서 여는 화면). 내용은 data/config.js 의 credits -----
@@ -333,7 +334,7 @@ const UI = (() => {
       const fade = clamp01((t - 3) / 0.5);
       c.save(); c.globalAlpha = fade;
       T(c, CONFIG.exhibition ? '생존 성공!' : S.custom ? '커스텀 나이트 생존!' : `${S.night}번째 밤 생존!`, 640, 450, { size: 40, bold: true, align: 'center', color: '#fff', glow: 'rgba(90,30,10,0.9)', glowSize: 12 });
-      T(c, S.powerOut ? '정전 속에서 간신히 살아남았습니다' : `남은 전력 ${Math.max(0, Math.ceil(S.power))}%`, 640, 490, { size: 20, bold: true, align: 'center', color: '#fff2d8', glow: 'rgba(60,20,10,0.9)', glowSize: 8 });
+      T(c, `남은 전력 ${Math.max(0, Math.ceil(S.power))}%`, 640, 490, { size: 20, bold: true, align: 'center', color: '#fff2d8', glow: 'rgba(60,20,10,0.9)', glowSize: 8 });
       T(c, '클릭하면 계속', 640, 670, { size: 15, align: 'center', color: 'rgba(40,20,10,0.75)' });
       c.restore();
     }

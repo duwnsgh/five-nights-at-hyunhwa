@@ -62,10 +62,12 @@ const Game = (() => {
     const S = G.S;
     if (S.jumpscare) return;
     S.jumpscare = { who: id, t: 0 };
-    G.deadBy = id; G.deadInBlackout = !!S.powerOut; G.deadTime = S.time;
+    // 정전 중에는 6시를 넘겨서 잡힐 수 있지만, 기록은 6시 전으로 남깁니다 (6시 기록은 생존한 판에만)
+    const t = Math.min(S.time, CONFIG.hourSeconds * 6 - 0.01);
+    G.deadBy = id; G.deadInBlackout = !!S.powerOut; G.deadTime = t;
     const st = Save.data.stats;
     st.by[id] = (st.by[id] || 0) + 1;
-    recordRun(S.time); Save.store();
+    recordRun(t); Save.store();
     S.camUp = false; S.camAnim = 0;
     Sfx.stopAll(); Sfx.play('scream'); Sfx.play('slam');
   }
@@ -127,7 +129,8 @@ const Game = (() => {
       S.shownHour = shown;
       if (shown < 6) { S.hourFlash = 1; Sfx.play('hour', { vol: 0.7 }); }
     }
-    if (S.time >= CONFIG.hourSeconds * 6) { winNight(); return; }
+    // 전력이 0% 가 되어 정전되면 6시가 되어도 살려 주지 않습니다 (정전은 반드시 습격으로 끝남)
+    if (S.time >= CONFIG.hourSeconds * 6 && !S.powerOut) { winNight(); return; }
 
     // 카메라 바 hover 토글
     const inBar = hit(UI.CAM_BAR, G.mouse.x, G.mouse.y);

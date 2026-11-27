@@ -6,6 +6,7 @@
 
 window.CONFIG = {
   title: 'Five Nights at 현화',
+  version: 'V1.23',         // 타이틀 화면 오른쪽 아래에 나오는 버전. 새로 고칠 때마다 올려 주세요.
   width: 1280,
   height: 720,
   officeWidth: 1600,        // 사무실 배경 가로 길이 (좌우 스크롤)
@@ -36,6 +37,7 @@ window.CONFIG = {
     ],
     lowWarning: 20,         // 이 % 아래로 떨어지면 경고음 + 표시가 빨개짐
     // 정전 연출 (0: 암흑 대기 / 1: 괴물4 + 오르골 / 2: 완전 암흑 → 습격)
+    //   전력이 0% 가 되면 무조건 잡힙니다. 정전 중에 6시가 되어도 살아남지 못합니다.
     //   단계마다 step 초에 한 번 chance 확률로 다음 단계로, 늦어도 max 초에는 넘어감
     //   hourSeconds 30 기준 값이고, 한 판 길이에 비례해 자동으로 늘어납니다
     blackout: { step: [3, 3, 1.5], chance: 0.25, max: [12, 12, 6] },
@@ -78,8 +80,9 @@ window.CONFIG = {
   //             (어느 방에 어떤 등이 켜져 있는지는 src/assets.js 의 RIGS 에 있습니다)
   graphics: { quality: 'auto', darkness: 0.9 },
 
-  // 소리를 못 듣는 환경(시끄러운 전시장 등)을 위해 발소리를 화면 가장자리 빛으로도 표시
-  visualCues: true,
+  // 발소리가 나는 쪽 화면 가장자리를 붉게 번쩍여 알려 주는 경고.
+  //   전시장에서 이어폰을 쓰므로 꺼 둡니다. 소리를 못 듣는 환경이면 true 로 바꾸세요.
+  visualCues: false,
   caution: '주의: 갑작스러운 큰 소리와 화면 깜빡임이 있습니다',
 
   // 타이틀의 "크레딧" 메뉴에 나오는 내용. 묶음마다 제목(title)과 이름들(names)을 적습니다.
@@ -160,7 +163,7 @@ window.MONSTERS = {
   m1: {
     name: '마산', color: '#7a5cff', type: 'door', side: 'left',
     sprite: { file: 'monsters/m1', h: 440, eyes: [[188, 92], [222, 96]], face: { x: 0.2, y: 0.02, w: 0.6, h: 0.36 } },
-    tip: '왼쪽 문으로 와요. 화면 왼쪽이 붉게 번쩍이면 왼쪽 조명 버튼으로 확인하고, 보이면 바로 왼쪽 문을 닫으세요.',
+    tip: '왼쪽 문으로 와요. 왼쪽에서 발소리가 들리면 왼쪽 조명 버튼으로 확인하고, 보이면 바로 왼쪽 문을 닫으세요.',
     start: 'stage', interval: 4.97, doorRoom: 'leftDoor', retreat: 'hall',
     path: {
       stage: ['hall'],
@@ -175,7 +178,7 @@ window.MONSTERS = {
   m2: {
     name: '마유빈(SSR)', color: '#e8c33a', type: 'door', side: 'right',
     sprite: { file: 'monsters/m2', h: 440, eyes: [[160, 62], [190, 62]], face: { x: 0.12, y: 0, w: 0.76, h: 0.34 } },
-    tip: '오른쪽 문으로 와요. 화면 오른쪽이 붉게 번쩍이면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
+    tip: '오른쪽 문으로 와요. 오른쪽에서 발소리가 들리면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 4.98, doorRoom: 'rightDoor', retreat: 'hall',
     path: {
       stage: ['hall'],
@@ -200,7 +203,7 @@ window.MONSTERS = {
   m4: {
     name: '마빡유빈', color: '#9a6a3a', type: 'door', side: 'right',
     sprite: { file: 'monsters/m4', bust: true, h: 270, bottom: 150, eyes: [[213, 218], [318, 228]], face: { x: 0, y: 0, w: 1, h: 0.85 } },
-    tip: '마유빈(SSR)처럼 오른쪽 문으로 와요. 화면 오른쪽이 붉게 번쩍이면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
+    tip: '마유빈(SSR)처럼 오른쪽 문으로 와요. 오른쪽에서 발소리가 들리면 오른쪽 조명 버튼으로 확인하고, 보이면 바로 오른쪽 문을 닫으세요.',
     start: 'stage', interval: 5.03, doorRoom: 'rightDoor', retreat: 'restroom',
     path: {
       stage: ['hall'],
