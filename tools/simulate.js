@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // =====================================================================
-//  밸런스 시뮬레이터:  node tools/simulate.js [판 수=300] [밤=1] [설정=값 ...]
+//  밸런스 시뮬레이터:  node tools/simulate.js [판 수=300] [밤=1 또는 easy] [설정=값 ...]
 //    예) node tools/simulate.js 300 1 CONFIG.power.perUsage=0.23 NIGHTS.1.ai.m4=1
 //        data/config.js 를 고치지 않고 값을 바꿔 비교해 볼 수 있습니다.
+//    이지 모드) node tools/simulate.js 300 easy EASY_NIGHT.patience=7
 //  실제 게임 코드 위에서 가상 플레이어를 돌려 생존율과 사망 원인을 집계합니다.
 //  봇은 사람처럼 "볼 수 있는 것만" 보고 움직입니다.
 //    - 문 앞 괴물: 조명을 켰을 때만 / 카메라: 지금 보는 방만 / 괴물3 달리기: 소리로
@@ -195,7 +196,7 @@ function playOne(botKey, night, seed, overrides = []) {
     powerLeft: () => { const p = g.G.S.power, z = (g.CONFIG.power.zones || []).find(z => p > z.above); return p / (z ? z.speed : 1); },
   };
   g.Sfx.play = function (k, o) { if (k === 'run') ctx.heardRun = true; return realPlay.call(g.Sfx, k, o); };
-  g.startPlay(night);
+  if (night === 'easy') g.startPlay(1, null, { easy: true }); else g.startPlay(night);
   const it = def.fn(makeApi(g, rnd), ctx);
   let waitLeft = 0;
   let safety = 0;
@@ -247,9 +248,9 @@ function run(games, night, overrides = []) {
 }
 
 if (require.main === module) {
-  const games = +process.argv[2] || 300, night = +process.argv[3] || 1;
+  const games = +process.argv[2] || 300, night = process.argv[3] === 'easy' ? 'easy' : (+process.argv[3] || 1);
   const overrides = process.argv.slice(4);
-  console.log(`밤 ${night}, 봇별 ${games}판${overrides.length ? '  [' + overrides.join(' ') + ']' : ''}`);
+  console.log(`${night === 'easy' ? '이지 모드' : '밤 ' + night}, 봇별 ${games}판${overrides.length ? '  [' + overrides.join(' ') + ']' : ''}`);
   console.table(run(games, night, overrides));
 }
 

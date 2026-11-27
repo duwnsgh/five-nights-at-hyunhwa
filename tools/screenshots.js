@@ -15,8 +15,8 @@ const { launch, waitFor, sleep, gameUrl, fileUrl } = require('./cdp');
 const PAGE_HELPERS = `
 Fx.watch = () => {};   // 촬영 중에는 품질이 자동으로 내려가지 않게
 Fx.setLevel(2);
-window.__play = (night = 1) => {
-  Game.startNight(night); G.introT = 99; Game._update(1 / 60);
+window.__play = (night = 1, opts) => {
+  Game.startNight(night, null, opts); G.introT = 99; Game._update(1 / 60);
   const S = G.S; G.timeScale = 0; G.paused = false;
   for (const id in S.monsters) { const m = S.monsters[id]; m.ai = 0; if (id !== 'm3') m.room = 'none'; }
   G.mouse = { x: 640, y: 300 }; G.barInside = false;
@@ -43,6 +43,7 @@ const SCENES = [
   ['office-right-m4', `const S = __play(); S.scrollX = 320; S.lightR = true; S.monsters.m4.room = 'rightDoor'`],
   ['office-door-closed', `const S = __play(); S.scrollX = 0; S.doorL = true; S.doorAnimL = 1`],
   ['office-low-power-hud', `const S = __play(); S.power = 18; S.usage = 3; UI.toast('KNOCK  -6%', '#ff8a6a')`],
+  ['office-easy-cue', `const S = __play(1, { easy: true }); S.scrollX = 0; S.cues.left = 1`],
   ['office-warning-unlit', `const S = __play(); S.scrollX = 0; const m = S.monsters.m1; m.room = 'leftDoor'; m.warned = true; m.doorT = S.patience - 1`],
   ['office-lit-m1-closing-in', `const S = __play(); S.scrollX = 0; S.lightL = true; const m = S.monsters.m1; m.room = 'leftDoor'; m.doorT = S.patience - 1`],
   ['office-tablet-rising', `const S = __play(); S.camUp = true; S.camAnim = 0.55`],

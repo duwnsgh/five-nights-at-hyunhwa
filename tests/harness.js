@@ -141,7 +141,7 @@ function boot(o = {}) {
 
   loadScripts().forEach((script, i) => {
     script.runInContext(ctx);
-    if (i === 0 && o.beforeInit) o.beforeInit(vm.runInContext('({CONFIG, MONSTERS, NIGHTS, EXHIBITION_NIGHT})', ctx));
+    if (i === 0 && o.beforeInit) o.beforeInit(vm.runInContext('({CONFIG, MONSTERS, NIGHTS, EXHIBITION_NIGHT, EASY_NIGHT})', ctx));
   });
 
   // const 로 선언된 전역은 컨텍스트 프로퍼티로 안 보여서 스크립트로 꺼냅니다
@@ -167,8 +167,8 @@ function boot(o = {}) {
     fireWindow(kind, ev = {}) { fire(winListeners, kind, ev); },
     fireDocument(kind, ev = {}) { fire(docListeners, kind, ev); },
     /** 인트로를 건너뛰고 바로 플레이 상태로 */
-    startPlay(night = 1, ai) {
-      api.Game.startNight(night, ai);
+    startPlay(night = 1, ai, opts) {
+      api.Game.startNight(night, ai, opts);
       api.G.introT = 99;
       api.Game._update(1 / 60);
       return api.G.S;

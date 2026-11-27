@@ -319,3 +319,16 @@ test('darkness 를 0 으로 두면 어둠 판 없이 전부 보인다', () => {
   S.camUp = true; S.camAnim = 1; S.curCam = 'hall'; S.monsters.m1.room = 'hall';
   assert.doesNotThrow(() => g.Game._render());
 });
+
+test('붉은 가장자리 경고는 이지 모드에서만 나온다', () => {
+  for (const easy of [false, true]) {
+    const g = boot();
+    const S = g.startPlay(1, null, { easy });
+    S.cues.left = 1;
+    const rects = [];
+    g.G.ctx.fillRect = (x, y, w, h) => { rects.push([x, y, w, h]); };
+    g.Game._render();
+    const edge = rects.some(r => r[0] === 0 && r[1] === 0 && r[2] === 130 && r[3] === g.G.H);
+    assert.equal(edge, easy, easy ? '이지 모드' : '일반 모드');
+  }
+});

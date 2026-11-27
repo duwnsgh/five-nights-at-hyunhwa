@@ -20,6 +20,8 @@ const UI = (() => {
       c.fillStyle = THEME.amber; c.fillRect(b.x - 16, b.y, 4, b.h);
     }
     T(c, b.label, b.x + (hov ? 8 : 0), b.y + b.h * 0.72, { size: b.size || 30, bold: true, color: hov ? '#fff' : '#cfcabc' });
+    // 버튼 옆의 짧은 설명 (이지 모드)
+    if (b.hint) T(c, b.hint, b.x + 168 + (hov ? 8 : 0), b.y + b.h * 0.68, { size: 15, color: hov ? '#e8d9b8' : '#9d988a' });
   }
   function boxButton(c, b) {
     const hov = hit(b, G.mouse.x, G.mouse.y);
@@ -57,10 +59,12 @@ const UI = (() => {
   function titleButtons() {
     const d = Save.data, b = [];
     if (CONFIG.exhibition) {
-      b.push({ label: '게임 시작', act: () => Game.startNight(1) });
+      // 일반 모드(EXHIBITION_NIGHT)와 이지 모드(EASY_NIGHT)를 골라 시작합니다
+      b.push({ label: '일반 모드', act: () => Game.startNight(1) });
+      b.push({ label: '이지 모드', hint: (CONFIG.help || {}).easyHint, act: () => Game.startNight(1, null, { easy: true }) });
       b.push({ label: '게임 방법', act: () => { G.screen = 'help'; } });
-    b.push({ label: '크레딧', act: () => { G.screen = 'credits'; } });
-      b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 60, w: 440, h: 48 }));
+      b.push({ label: '크레딧', act: () => { G.screen = 'credits'; } });
+      b.forEach((x, i) => Object.assign(x, { x: 100, y: 352 + i * 56, w: 440, h: 48 }));
       return b;
     }
     b.push({ label: '새 게임', act: () => { d.maxNight = 1; Save.store(); Game.startNight(1); } });
@@ -135,9 +139,10 @@ const UI = (() => {
     const st = Save.data.stats;
     if (CONFIG.exhibition) {
       T(c, '오전 6시까지 살아남기', 100, 328, { size: 21, bold: true, color: THEME.amber });
+      // 도전 기록은 일반 모드 판만 셉니다
       if (st.plays > 0) {
-        T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 556, { size: 19, color: '#c4bfb1' });
-        if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 584, { size: 19, mono: true, color: THEME.amber });
+        T(c, `${st.plays}판 도전  ·  ${st.wins}번 생존`, 100, 604, { size: 19, color: '#c4bfb1' });
+        if (st.best > 0) T(c, `최고 기록  ${clockText(st.best)}`, 100, 632, { size: 19, mono: true, color: THEME.amber });
       }
     } else {
       const stars = (Save.data.unlock6 ? '★' : '') + (Save.data.unlockCustom ? '★' : '');
@@ -177,9 +182,11 @@ const UI = (() => {
   // ----- 게임 방법 (타이틀에서 여는 안내 화면) -----
   // 내용은 data/config.js 의 help 와 MONSTERS 의 tip 에서 가져옵니다.
   function helpButtons() {
-    return [
-      { x: 60, y: 644, w: 200, h: 52, label: '뒤로', act: () => { G.screen = 'title'; } },
-      { x: 1020, y: 644, w: 200, h: 52, label: '게임 시작', act: () => Game.startNight(1) },
+    const back = { x: 60, y: 644, w: 200, h: 52, label: '뒤로', act: () => { G.screen = 'title'; } };
+    if (!CONFIG.exhibition) return [back, { x: 1020, y: 644, w: 200, h: 52, label: '게임 시작', act: () => Game.startNight(1) }];
+    return [back,
+      { x: 800, y: 644, w: 200, h: 52, label: '이지 모드', act: () => Game.startNight(1, null, { easy: true }) },
+      { x: 1020, y: 644, w: 200, h: 52, label: '일반 모드', act: () => Game.startNight(1) },
     ];
   }
   function drawHelp(c) {
@@ -266,7 +273,7 @@ const UI = (() => {
     c.save(); c.beginPath(); c.rect(400, 262, 480 * clamp01(t / 0.7), 90); c.clip();
     T(c, '12:00 AM', 640, 332, { size: 68, bold: true, mono: true, align: 'center', color: THEME.amber, glow: THEME.amberGlow, glowSize: 22 });
     c.restore();
-    if (t > 0.8) T(c, S.custom ? 'CUSTOM NIGHT' : `NIGHT ${S.night}`, 640, 392, { size: 28, bold: true, align: 'center', color: '#cfcabc', track: 6 });
+    if (t > 0.8) T(c, S.custom ? 'CUSTOM NIGHT' : S.easy ? `NIGHT ${S.night}  EASY` : `NIGHT ${S.night}`, 640, 392, { size: 28, bold: true, align: 'center', color: '#cfcabc', track: 6 });
     c.restore();
     if (t < 0.4) PH.noise(c, 1 - t / 0.4);
     Fx.scanlines(c, 0.25);
@@ -333,7 +340,7 @@ const UI = (() => {
     if (t > 3) {
       const fade = clamp01((t - 3) / 0.5);
       c.save(); c.globalAlpha = fade;
-      T(c, CONFIG.exhibition ? '생존 성공!' : S.custom ? '커스텀 나이트 생존!' : `${S.night}번째 밤 생존!`, 640, 450, { size: 40, bold: true, align: 'center', color: '#fff', glow: 'rgba(90,30,10,0.9)', glowSize: 12 });
+      T(c, CONFIG.exhibition ? (S.easy ? '이지 모드 생존 성공!' : '생존 성공!') : S.custom ? '커스텀 나이트 생존!' : `${S.night}번째 밤 생존!`, 640, 450, { size: 40, bold: true, align: 'center', color: '#fff', glow: 'rgba(90,30,10,0.9)', glowSize: 12 });
       T(c, `남은 전력 ${Math.max(0, Math.ceil(S.power))}%`, 640, 490, { size: 20, bold: true, align: 'center', color: '#fff2d8', glow: 'rgba(60,20,10,0.9)', glowSize: 8 });
       T(c, '클릭하면 계속', 640, 670, { size: 15, align: 'center', color: 'rgba(40,20,10,0.75)' });
       c.restore();
@@ -423,7 +430,7 @@ const UI = (() => {
     const hour = Math.min(5, hourOf(S.time));
     panel(c, 1068, 22, 190, 96);
     T(c, `${hour === 0 ? 12 : hour} AM`, 1244, 68, { size: 44, bold: true, align: 'right', mono: true, color: S.hourFlash > 0 ? '#fff2c4' : THEME.amber, glow: THEME.amberGlow, glowSize: S.hourFlash > 0 ? 26 : 12 });
-    T(c, S.custom ? 'CUSTOM' : `NIGHT ${S.night}`, 1244, 100, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
+    T(c, S.custom ? 'CUSTOM' : S.easy ? `NIGHT ${S.night}  EASY` : `NIGHT ${S.night}`, 1244, 100, { size: 16, bold: true, align: 'right', color: '#c4bfb1' });
 
     // 전력 계기판
     const pct = Math.max(0, Math.ceil(S.power));
@@ -455,9 +462,9 @@ const UI = (() => {
     const a = up ? '▼' : '▲';
     T(c, `${a}   ${up ? 'CLOSE' : 'CAMERA'}   ${a}`, b.x + b.w / 2, b.y + b.h / 2 + 9, { size: 24, bold: true, align: 'center', color: hov ? '#fff' : THEME.amber, track: 3 });
   }
-  // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (소리를 못 듣는 환경 대비)
+  // 발소리가 나는 쪽 화면 가장자리에 붉은 빛 (이지 모드, 또는 CONFIG.visualCues 를 켰을 때)
   function drawCues(c) {
-    if (!CONFIG.visualCues) return;
+    if (!G.S.visualCues) return;
     const cu = G.S.cues;
     [['left', 0, 130], ['right', G.W, G.W - 130]].forEach(([side, x0, x1]) => {
       const a = cu[side];

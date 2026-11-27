@@ -36,7 +36,8 @@ const Power = {
     const S = G.S;
     S.usage = this.usage();
     // 남은 전력 구간마다 닳는 속도가 다릅니다 (CONFIG.power.zones)
-    S.power -= (S.usage * CONFIG.power.perUsage + (CONFIG.power.nightExtra[S.night] || 0)) * drainMul(S.power) * dt;
+    // powerMul: 이지 모드에서 전력이 천천히 닳게 하는 배수 (data/config.js 의 EASY_NIGHT.powerMul)
+    S.power -= (S.usage * CONFIG.power.perUsage + (CONFIG.power.nightExtra[S.night] || 0)) * drainMul(S.power) * (S.powerMul || 1) * dt;
     this.checkLevel();
   },
   // 전력이 줄어든 뒤 호출: 경고와 정전 판정

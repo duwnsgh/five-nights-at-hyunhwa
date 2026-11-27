@@ -19,11 +19,15 @@ const G = {
 };
 
 const Game = (() => {
-  function newNightState(night, aiOverride) {
-    const def = (CONFIG.exhibition && night === 1) ? EXHIBITION_NIGHT : (NIGHTS[night] || NIGHTS[6]);
+  // easy = 이지 모드 (data/config.js 의 EASY_NIGHT)
+  function newNightState(night, aiOverride, easy) {
+    easy = !!easy && !aiOverride && typeof EASY_NIGHT !== 'undefined';
+    const def = easy ? EASY_NIGHT : (CONFIG.exhibition && night === 1) ? EXHIBITION_NIGHT : (NIGHTS[night] || NIGHTS[6]);
     const ai = aiOverride || def.ai;
     const S = {
-      night, custom: !!aiOverride,
+      night, custom: !!aiOverride, easy,
+      powerMul: def.powerMul || 1,
+      visualCues: def.visualCues == null ? !!CONFIG.visualCues : !!def.visualCues,
       time: 0, hour: 0, shownHour: 0, hourFlash: 0, patience: def.patience || 8,
       power: CONFIG.power.start, usage: 1, knocks: 0, lowWarned: false,
       doorL: false, doorR: false, doorAnimL: 0, doorAnimR: 0,
@@ -39,16 +43,18 @@ const Game = (() => {
     return S;
   }
 
-  function startNight(n, aiOverride) {
+  // o.easy: 이지 모드로 시작
+  function startNight(n, aiOverride, o = {}) {
     Sfx.resume(); Sfx.stopAll();
-    G.S = newNightState(n, aiOverride);
-    G.lastStart = { night: n, ai: aiOverride || null };
+    G.S = newNightState(n, aiOverride, o.easy);
+    G.lastStart = { night: n, ai: aiOverride || null, easy: G.S.easy };
     G.screen = 'intro'; G.introT = 0;
     G.timeScale = 1; G.paused = false;
-    Save.data.stats.plays++; Save.store();
+    if (!G.S.easy) Save.data.stats.plays++;     // 이지 모드는 도전 기록에 넣지 않음
+    Save.store();
     Sfx.play('cam_up');
   }
-  function retry() { const l = G.lastStart; if (l) startNight(l.night, l.ai); }
+  function retry() { const l = G.lastStart; if (l) startNight(l.night, l.ai, { easy: l.easy }); }
   function toTitle() {
     Sfx.resume(); Sfx.stopAll();
     G.paused = false;
@@ -56,7 +62,7 @@ const Game = (() => {
   }
   function recordRun(seconds) {
     const st = Save.data.stats;
-    if (!G.S.custom) st.best = Math.max(st.best, seconds);
+    if (!G.S.custom && !G.S.easy) st.best = Math.max(st.best, seconds);
   }
   function jumpscare(id) {
     const S = G.S;
@@ -66,7 +72,7 @@ const Game = (() => {
     const t = Math.min(S.time, CONFIG.hourSeconds * 6 - 0.01);
     G.deadBy = id; G.deadInBlackout = !!S.powerOut; G.deadTime = t;
     const st = Save.data.stats;
-    st.by[id] = (st.by[id] || 0) + 1;
+    if (!S.easy) st.by[id] = (st.by[id] || 0) + 1;
     recordRun(t); Save.store();
     S.camUp = false; S.camAnim = 0;
     Sfx.stopAll(); Sfx.play('scream'); Sfx.play('slam');
@@ -75,7 +81,7 @@ const Game = (() => {
     const S = G.S, d = Save.data;
     Sfx.stopAll(); Sfx.play('yeah');
     G.screen = 'win'; G.winT = 0;
-    d.stats.wins++;
+    if (!S.easy) d.stats.wins++;
     recordRun(CONFIG.hourSeconds * 6);
     if (!S.custom) {
       if (S.night < 5) d.maxNight = Math.max(d.maxNight, S.night + 1);
